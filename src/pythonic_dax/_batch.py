@@ -194,6 +194,40 @@ def batch_group_rows(
     return result
 
 
+def pruned_combinations(
+    ev: Evaluator,
+    tables: list[list[Column]],
+    parts: list[pl.DataFrame],
+    named: list[tuple[str, Any]],
+    ctx: Context,
+) -> pl.DataFrame | None:
+    """The combinations of several group-by tables that can have a non-BLANK result,
+    in the order of their cross join, found without building the cross join (which
+    for, say, every patient by every invoice is huge). None when that can't be told."""
+    if not _vector.ENABLED or not _one_way(ev, ctx):
+        return None
+    group = [c for cols in tables for c in cols]
+    for part in parts:
+        for name, dtype in part.schema.items():
+            if dtype.is_float() and part[name].is_nan().any():
+                return None
+    grouping = _Grouping(tables, group, pl.DataFrame(), ctx)
+    try:
+        keep = _Batch(ev).keep_combos(grouping, [expr for _, expr in named])
+    except Exception:
+        if STRICT:
+            raise
+        return None
+    if keep is None:
+        return None
+    order = []
+    for i, part in enumerate(parts):
+        indexed = part.with_row_index(f"__o{i}")
+        keep = keep.join(indexed, on=part.columns, how="inner", nulls_equal=True)
+        order.append(f"__o{i}")
+    return keep.sort(order).select([f"{id(c)}" for c in group])
+
+
 def _one_way(ev: Evaluator, ctx: Context) -> bool:
     """Whether every active relationship filters only from its one side."""
     for rel in ev.model.relationships:
@@ -329,6 +363,17 @@ class _Batch:
         combination whose groups have no rows in any of those tables is BLANK in every
         expression, so SUMMARIZECOLUMNS leaves it out. Looking up the groups that
         do have rows avoids evaluating, say, every invoice for one patient."""
+        keep = self.keep_combos(grouping, nodes)
+        if keep is None:
+            return None
+        group_names = [f"{id(c)}" for c in grouping.group]
+        return grouping.combos.join(
+            keep, on=group_names, how="semi", nulls_equal=True, maintain_order="left"
+        )
+
+    def keep_combos(self, grouping: _Grouping, nodes: list[Any]) -> pl.DataFrame | None:
+        """The group-by combinations whose groups have rows in a table every expression
+        aggregates (see :meth:`prune`), or None when that can't be told."""
         tables: dict[int, Table] = {}
         for node in nodes:
             if not self._blank_when_empty(node, tables):
@@ -342,11 +387,8 @@ class _Batch:
             if gid is None or set(labels.columns) != {"__gid", *group_names}:
                 return None  # some group-by table doesn't filter this table
             hits = pl.DataFrame({"__gid": gid.unique()})
-            found.append(labels.join(hits, on="__gid", how="semi").select(group_names))
-        keep = pl.concat(found).unique()
-        return grouping.combos.join(
-            keep, on=group_names, how="semi", nulls_equal=True, maintain_order="left"
-        )
+            found.append(labels.decode(hits["__gid"]).select(group_names))
+        return pl.concat(found).unique()
 
     def _blank_when_empty(self, node: Any, tables: dict[int, Table]) -> bool:
         if is_measure(node):
@@ -523,8 +565,8 @@ class _Batch:
             frame.with_columns(gid)
             .group_by("__gid")
             .agg([*(e for p in parts for e in p), pl.lit(True).alias("__hit")])
-            .join(labels, on="__gid", how="left")
         )
+        grouped = grouped.join(labels.decode(grouped["__gid"]), on="__gid", how="left")
         names = [n for n in labels.columns if n != "__gid"]
         joined = grouping.combos.select(names).join(
             grouped, on=names, how="left", nulls_equal=True, maintain_order="left"
@@ -540,7 +582,7 @@ class _Batch:
 
     def _group_keys(
         self, table: Table, grouping: _Grouping
-    ) -> tuple[pl.Series, pl.Series | None, pl.Series | None, pl.DataFrame]:
+    ) -> tuple[pl.Series, pl.Series | None, pl.Series | None, _Labels]:
         """For aggregations over ``table`` in the visual's groups: its visible rows
         (a mask over ``ext``), which of those reach some group (a mask over the
         visible rows, or None for all), each such row's group number, and the group-by
@@ -581,14 +623,9 @@ class _Batch:
         if math.prod(sizes) >= 2**62:
             raise _PerGroup
         gid_expr: pl.Expr = pl.lit(0, dtype=pl.UInt64)
-        label_frame = pl.DataFrame({"__gid": pl.Series([0], dtype=pl.UInt64)})
-        for i, label in enumerate(labels):
-            code_name = label.columns[0]
+        for i in range(len(labels)):
             gid_expr = gid_expr * sizes[i] + pl.col(f"c{i}").cast(pl.UInt64)
-            label_frame = label_frame.join(label, how="cross").select(
-                (pl.col("__gid") * sizes[i] + pl.col(code_name).cast(pl.UInt64)).alias("__gid"),
-                pl.exclude("__gid", code_name),
-            )
+        label_frame = _Labels(labels, sizes)
         frame = pl.DataFrame([c.alias(f"c{i}") for i, c in enumerate(codes)]).filter(reach)
         gid = frame.select(gid_expr.alias("__gid"))["__gid"]
         result = (visible, partial, gid, label_frame)
@@ -713,6 +750,31 @@ class _Batch:
             result.append(agg.finish(values.to_frame().select(agg.named("a")).row(0)))
         self.used_storage = True
         return result
+
+
+class _Labels:
+    """The group-by values of each group number: the number combines one code per
+    group-by table like digits, so the values are decoded only for the groups that
+    have rows (the full list is every combination of the tables' values)."""
+
+    def __init__(self, labels: list[pl.DataFrame], sizes: list[int]) -> None:
+        self.labels = labels
+        self.sizes = sizes
+        self.columns = ["__gid", *(n for label in labels for n in label.columns[1:])]
+
+    def decode(self, gids: pl.Series) -> pl.DataFrame:
+        frame = pl.DataFrame({"__gid": gids.cast(pl.UInt64)})
+        rest = pl.col("__gid")
+        codes = []
+        for i in reversed(range(len(self.labels))):
+            codes.append((rest % self.sizes[i]).alias(f"__d{i}"))
+            rest = rest // self.sizes[i]
+        frame = frame.with_columns(codes)
+        for i, label in enumerate(self.labels):
+            code_name = label.columns[0]
+            keyed = label.with_columns(pl.col(code_name).cast(pl.UInt64).alias(f"__d{i}"))
+            frame = frame.join(keyed.drop(code_name), on=f"__d{i}", how="left")
+        return frame.drop([f"__d{i}" for i in range(len(self.labels))])
 
 
 @dataclass

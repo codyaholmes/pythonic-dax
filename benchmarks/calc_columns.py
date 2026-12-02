@@ -23,8 +23,8 @@ def build(patients: int, seed: int = 7) -> tuple[pdax.Model, dict[str, str]]:
     rng = random.Random(seed)
     model = pdax.Model()
     accts = list(range(1, patients + 1))
-    first = ["Ana", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Hal"]
-    last = ["Ng", "Ortiz", "Park", "Quinn", "Reyes", "Shah"]
+    first = [f"First{i}" for i in range(150)]  # names repeat, as in real data
+    last = [f"Last{i}" for i in range(400)]
     model.add_table(
         "Patients",
         pl.DataFrame(

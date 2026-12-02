@@ -438,9 +438,10 @@ class Evaluator:
                 if self._row_free(value, table, set(shared)):
                     compute = self.table if value.kind == "table" else self.scalar
                     shared[id(value)] = _Lazy(partial(compute, value, Context(env=dict(shared))))
-        from ._columns import precompute
+        from ._columns import precompute, precompute_tables
 
         self._precol = precompute(self, table, body)
+        self._precol.update(precompute_tables(self, table, steps, body, shared))
         self._precol_home = table
         try:
             if not shared:
@@ -888,6 +889,18 @@ class Evaluator:
     # --- tables --------------------------------------------------------------------------
 
     def table(self, node: Any, ctx: Context) -> TableValue:
+        if self._precol:
+            hit = self._precol.get(id(node))
+            if hit is not None and len(ctx.rows) == 1 and not ctx.filters.filters:
+                row = ctx.rows[0]
+                if (
+                    isinstance(row, RowRef)
+                    and row.table is self._precol_home
+                    and row.columns is None
+                    and not ctx.filters.overrides
+                ):
+                    frame: TableValue = hit[1][row.index]
+                    return frame
         if getattr(node, "is_table_ref", False):
             if node.model is not self.model:
                 raise DaxError(f"{node.ref} belongs to a different model")
@@ -996,7 +1009,7 @@ class Evaluator:
         on that table's own columns only (relationships don't narrow them); the tables
         are then combined in every way.
         """
-        tables, combos = self.group_combinations(group, ctx)
+        tables, combos = self.group_combinations(group, ctx, named)
         from ._batch import batch_group_rows
 
         batched = batch_group_rows(self, tables, combos, named, ctx)
@@ -1011,21 +1024,37 @@ class Evaluator:
         return result
 
     def group_combinations(
-        self, group: list[Column], ctx: Context
+        self,
+        group: list[Column],
+        ctx: Context,
+        named: list[tuple[str, Any]] | None = None,
     ) -> tuple[list[list[Column]], pl.DataFrame]:
         """The group-by columns by table, and their existing combinations: one column
-        per group-by column, named by its ``id``, in the order of ``group``."""
+        per group-by column, named by its ``id``, in the order of ``group``.
+
+        With ``named`` (the expressions), a large cross join of several tables is
+        skipped when the combinations that can be non-BLANK can be found directly."""
         tables: dict[int, list[Column]] = {}
         for col in group:
             tables.setdefault(id(col.table), []).append(col)
+        parts = [
+            self.storage.own_rows(cols[0].table, ctx.filters)
+            .select([c.name for c in cols])
+            .unique(maintain_order=True)
+            .rename({c.name: f"{id(c)}" for c in cols})
+            for cols in tables.values()
+        ]
+        size = 1
+        for part in parts:
+            size *= part.height
+        if named and len(parts) > 1 and size > 10_000:
+            from ._batch import pruned_combinations
+
+            pruned = pruned_combinations(self, list(tables.values()), parts, named, ctx)
+            if pruned is not None:
+                return list(tables.values()), pruned.select([f"{id(c)}" for c in group])
         combos = pl.DataFrame()
-        for cols in tables.values():
-            values = (
-                self.storage.own_rows(cols[0].table, ctx.filters)
-                .select([c.name for c in cols])
-                .unique(maintain_order=True)
-                .rename({c.name: f"{id(c)}" for c in cols})
-            )
+        for values in parts:
             combos = values if combos.width == 0 else combos.join(values, how="cross")
         if combos.width:
             combos = combos.select([f"{id(c)}" for c in group])

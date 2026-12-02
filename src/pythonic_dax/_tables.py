@@ -9,6 +9,7 @@ whose columns remember the model column they came from).
 from __future__ import annotations
 
 import datetime as dt
+import math
 import re
 from collections.abc import Callable
 from dataclasses import replace
@@ -402,8 +403,6 @@ def _natural_join(outer: bool) -> TableHandler:
 def _group_values(ev: Evaluator, value: TableValue, columns: list[Column]) -> list[list[Value]]:
     """For each row of the table, the values of the group-by columns. Columns of
     tables on the one side of a relationship are looked up like RELATED."""
-    from ._evaluate import _lookup
-
     if isinstance(value, Frame):
         positions = []
         for c in columns:
@@ -419,6 +418,7 @@ def _group_values(ev: Evaluator, value: TableValue, columns: list[Column]) -> li
         id(c): ([] if c.table is value.table else ev.related_path(value.table, c.table))
         for c in columns
     }
+    maps: dict[int, dict[Any, int]] = {}
     for row in ev.rows_of(value):
         assert isinstance(row, RowRef)
         values = []
@@ -429,11 +429,33 @@ def _group_values(ev: Evaluator, value: TableValue, columns: list[Column]) -> li
                 if index is None:
                     break
                 key = ev.storage.ext(table)[here.name][index]
-                index = _lookup(ev, there, key)
+                if id(there) not in maps:
+                    maps[id(there)] = _key_map(ev, there)
+                index = _mapped(maps[id(there)], there, key)
                 table = there.table
             values.append(None if index is None else ev.storage.ext(c.table)[c.name][index])
         out.append(values)
     return out
+
+
+def _key_map(ev: Evaluator, column: Column) -> dict[Any, int]:
+    """Each key of a lookup column to its first real row, matching ``_lookup``."""
+    blank = ev.storage.blank_index(column.table)
+    text = column.data_type is DaxType.STRING
+    out: dict[Any, int] = {}
+    for i, v in enumerate(ev.storage.ext(column.table)[column.name].to_list()):
+        if v is None or i == blank or (isinstance(v, float) and math.isnan(v)):
+            continue
+        out.setdefault(v.lower() if text else v, i)
+    return out
+
+
+def _mapped(keys: dict[Any, int], column: Column, key: Value) -> int | None:
+    if key is None or (isinstance(key, float) and math.isnan(key)):
+        return None
+    if column.data_type is DaxType.STRING:
+        return keys.get(str(key).lower())
+    return keys.get(key)
 
 
 def _distinct_groups(values: list[list[Value]]) -> list[tuple[list[Value], list[int]]]:
