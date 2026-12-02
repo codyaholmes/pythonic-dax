@@ -1,0 +1,20 @@
+id: library-error-function
+description: >-
+  ERROR raises an error with the given text.
+source: powerbi
+reference: Power BI Desktop, query tool, no table data
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    Customer:
+      columns: {CustomerKey: integer}
+      rows:
+      - [1]
+  relationships: []
+python: |
+  result = model.evaluate(ROW("u", ERROR("boom")))
+dax: |
+  EVALUATE
+      ROW("u", ERROR("boom"))
+expected:
+  error: {type: CalculationError, message_matches: "^boom$"}

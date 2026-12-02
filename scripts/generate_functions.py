@@ -100,11 +100,12 @@ def main() -> None:
         doc = f'    """DAX ``{spec.signature}``\n\n    {spec.summary}\n\n    {when}\n    """'
         out.append(
             f'\n@_dax_function("{name}")\n'
-            f"def {name}({params}) -> {RETURNS[spec.returns]}:\n"
+            f"def {spec.python_name}({params}) -> {RETURNS[spec.returns]}:\n"
             f"{doc}\n"
             f'    return build("{name}", [{values}])  # type: ignore[return-value]\n'
         )
-    out.append("\n__all__ = [\n" + "".join(f'    "{n}",\n' for n in names) + "]\n")
+    exported = sorted(SPECS[n].python_name for n in names)
+    out.append("\n__all__ = [\n" + "".join(f'    "{n}",\n' for n in exported) + "]\n")
     text = "\n".join(out).replace("\n\n\n\n", "\n\n\n")
     text = subprocess.run(
         ["ruff", "format", "--stdin-filename", str(TARGET), "-"],

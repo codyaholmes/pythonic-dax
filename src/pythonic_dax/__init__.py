@@ -59,11 +59,12 @@ REL = Keyword("REL")
 DEFAULT = Keyword("DEFAULT")
 FIRST = Keyword("FIRST")
 LAST = Keyword("LAST")
+TEXT = Keyword("TEXT")
 
 _KEYWORD_NAMES = [
     "ASC", "BOOLEAN", "BOTH", "DATETIME", "DEFAULT", "DENSE", "DESC", "DOUBLE", "FIRST",
     "INTEGER", "LAST", "NONE", "ONEWAY", "ONEWAY_LEFTFILTERSRIGHT",
-    "ONEWAY_RIGHTFILTERSLEFT", "REL", "SKIP", "STRING", "WEEK",
+    "ONEWAY_RIGHTFILTERSLEFT", "REL", "SKIP", "STRING", "TEXT", "WEEK",
 ]  # fmt: skip
 
 __all__ = [

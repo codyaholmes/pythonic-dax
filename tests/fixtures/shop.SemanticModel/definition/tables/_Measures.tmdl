@@ -20,7 +20,7 @@ table _Measures
 			    DIVIDE ( red, total )
 		formatString: 0.0%
 
-	measure 'Median Qty' = PERCENTILE.INC(Sales[Qty], 0.5)
+	measure 'Geo Mean Qty' = GEOMEAN(Sales[Qty])
 
 	measure Units = SUM(Sales[Qty])
 		formatString: #,0

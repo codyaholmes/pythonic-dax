@@ -1,0 +1,76 @@
+id: time-intelligence-firstnonblank
+description: >-
+  FIRSTNONBLANK and LASTNONBLANK scan the column's non-BLANK values in order and keep the
+  first (or last) for which the expression isn't BLANK. The expression runs in a row
+  context without context transition, so a plain SUM sees every row (product 4 is last)
+  while a measure sees one product (product 2 is last). The result keeps the column's
+  lineage, so it filters in CALCULATE. FIRSTNONBLANKVALUE and LASTNONBLANKVALUE do
+  filter by each value, and return the expression's value there.
+source: powerbi
+reference: Power BI Desktop, query tool, made-up data (tables Product, Sales and Prices in Test Landing)
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    Product:
+      columns: {ProductKey: integer, Color: string}
+      rows:
+      - [1, Red]
+      - [2, Green]
+      - [3, Blue]
+      - [4, null]
+    Sales:
+      columns: {SaleID: integer, ProductKey: integer, Amount: decimal, Qty: integer}
+      rows:
+      - [1, 1, 10.0, 1]
+      - [2, 1, 5.5, 2]
+      - [3, 2, 7.25, null]
+      - [4, 9, 100.0, 4]
+      - [5, null, 1.0, 1]
+    Prices:
+      columns: {Item: string, Price: currency, Qty: integer, Rate: decimal}
+      rows:
+      - [A, 1.5, 2, 0.5]
+      - [B, 2.25, 3, 1.25]
+      - [C, 1.0, null, 3.0]
+  relationships:
+  - from: Sales[ProductKey]
+    to: Product[ProductKey]
+python: |
+  amt = model.add_measure("Amt", SUM(Sales["Amount"]), table="Sales")
+  key = Product["ProductKey"]
+  result = model.evaluate(ROW(
+      "l_plain", MAXX(LASTNONBLANK(key, SUM(Sales["Amount"])), key),
+      "l_meas", MAXX(LASTNONBLANK(key, amt), key),
+      "f_meas", MAXX(FIRSTNONBLANK(key, amt), key),
+      "f_color", MAXX(FIRSTNONBLANK(Product["Color"], amt), Product["Color"]),
+      "l_color", MAXX(LASTNONBLANK(Product["Color"], amt), Product["Color"]),
+      "f_sales_key", MAXX(FIRSTNONBLANK(Sales["ProductKey"], 1), Sales["ProductKey"]),
+      "l_sales_key", MAXX(LASTNONBLANK(Sales["ProductKey"], 1), Sales["ProductKey"]),
+      "filtered", CALCULATE(amt, LASTNONBLANK(key, amt)),
+      "none", COUNTROWS(FIRSTNONBLANK(key, BLANK())),
+      "fv", FIRSTNONBLANKVALUE(key, SUM(Sales["Amount"])),
+      "lv", LASTNONBLANKVALUE(key, amt),
+      "lv_none", LASTNONBLANKVALUE(key, IF(MAX(key) > 10, 1)),
+  ))
+dax: |
+  DEFINE
+      MEASURE Sales[Amt] = SUM(Sales[Amount])
+  EVALUATE
+      ROW("l_plain", MAXX(LASTNONBLANK(Product[ProductKey], SUM(Sales[Amount])), Product[ProductKey]), "l_meas", MAXX(LASTNONBLANK(Product[ProductKey], [Amt]), Product[ProductKey]), "f_meas", MAXX(FIRSTNONBLANK(Product[ProductKey], [Amt]), Product[ProductKey]), "f_color", MAXX(FIRSTNONBLANK(Product[Color], [Amt]), Product[Color]), "l_color", MAXX(LASTNONBLANK(Product[Color], [Amt]), Product[Color]), "f_sales_key", MAXX(FIRSTNONBLANK(Sales[ProductKey], 1), Sales[ProductKey]), "l_sales_key", MAXX(LASTNONBLANK(Sales[ProductKey], 1), Sales[ProductKey]), "filtered", CALCULATE([Amt], LASTNONBLANK(Product[ProductKey], [Amt])), "none", COUNTROWS(FIRSTNONBLANK(Product[ProductKey], BLANK())), "fv", FIRSTNONBLANKVALUE(Product[ProductKey], SUM(Sales[Amount])), "lv", LASTNONBLANKVALUE(Product[ProductKey], [Amt]), "lv_none", LASTNONBLANKVALUE(Product[ProductKey], IF(MAX(Product[ProductKey]) > 10, 1)))
+expected:
+  ordered: false
+  columns:
+    '[l_plain]': integer
+    '[l_meas]': integer
+    '[f_meas]': integer
+    '[f_color]': string
+    '[l_color]': string
+    '[f_sales_key]': integer
+    '[l_sales_key]': integer
+    '[filtered]': decimal
+    '[none]': integer
+    '[fv]': decimal
+    '[lv]': decimal
+    '[lv_none]': integer
+  rows:
+  - [4, 2, 1, "Green", "Red", 1, 9, 7.25, null, 15.5, 7.25, null]

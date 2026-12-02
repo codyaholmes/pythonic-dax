@@ -322,7 +322,7 @@ model.evaluate_dax('EVALUATE SUMMARIZECOLUMNS(Product[Color], "Sales", [Sales Am
   DataFrame) or is a function of the table name. Columns are matched by the model's
   `sourceColumn` names, or by the column names.
 * **DAX is parsed into the same expressions as the Python functions,** so every check
-  and every engine rule applies. All 100 golden cases' DAX queries parse back to the
+  and every engine rule applies. Every golden case's DAX query parse back to the
   Python they came from and give Power BI's answers.
 * **Refused rather than guessed:** calculation groups, DirectQuery and Dual tables,
   many-to-many relationships, DAX user-defined functions and column variations. A
@@ -333,6 +333,21 @@ model.evaluate_dax('EVALUATE SUMMARIZECOLUMNS(Product[Color], "Sales", [Sales Am
   calculated columns and tables use (or pass a list of measures to keep), and
   `calculated_columns=False` leaves the calculated columns out. Roles and perspectives are read but not
   applied, and the hidden automatic date tables are left out.
+
+**Phase 11 (common functions beyond the plan) is built.**
+
+* **Statistics:** `MEDIAN`, `PERCENTILE.INC`/`.EXC`, `STDEV.S`/`.P`, `VAR.S`/`.P`,
+  `PRODUCT` and their X versions. DAX names with a dot are spelled with an underscore in
+  Python (`STDEV_S`, `PERCENTILEX_INC`); DAX text uses the dotted names.
+* **Non-blank values:** `FIRSTNONBLANK`, `LASTNONBLANK`, `FIRSTNONBLANKVALUE` and
+  `LASTNONBLANKVALUE`, for closing-balance measures.
+* **Parent-child hierarchies:** `PATH`, `PATHLENGTH`, `PATHITEM`, `PATHITEMREVERSE` and
+  `PATHCONTAINS`.
+* **Others:** `NETWORKDAYS`, `COMBINEVALUES`, `UNICHAR`, `UNICODE`, `ERROR`, `PI`,
+  `ISEVEN`, `ISODD`, `UTCNOW` and `UTCTODAY`.
+* **Refused rather than guessed:** STDEV, VAR and PRODUCT of Currency (Power BI rounds
+  them its own way), MEDIANX and PERCENTILEX of expressions that are BLANK for some rows,
+  PATH over text IDs, and FIRSTNONBLANK inside a row context.
 
 **Format strings for Streamlit.** `streamlit_format` turns a DAX format string into the
 format string Streamlit takes, and `streamlit_values` prepares the values so Streamlit

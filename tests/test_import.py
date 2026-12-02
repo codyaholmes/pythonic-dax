@@ -195,13 +195,11 @@ def test_measures_parsed_from_dax(model: pdax.Model) -> None:
 
 
 def test_unsupported_measure_imports_but_refuses_to_evaluate(model: pdax.Model) -> None:
-    median = model["Median Qty"]
-    assert median.expression.to_dax() == "PERCENTILE.INC(Sales[Qty], 0.5)"
-    with pytest.raises(
-        NotSupportedError, match=r"PERCENTILE.INC \(in the measure \[Median Qty\]\)"
-    ):
-        model.evaluate(pdax.ROW("m", median))
-    assert any("Median Qty" in note for note in model.import_notes)
+    geomean = model["Geo Mean Qty"]
+    assert geomean.expression.to_dax() == "GEOMEAN(Sales[Qty])"
+    with pytest.raises(NotSupportedError, match=r"GEOMEAN \(in the measure \[Geo Mean Qty\]\)"):
+        model.evaluate(pdax.ROW("m", geomean))
+    assert any("Geo Mean Qty" in note for note in model.import_notes)
 
 
 def test_refresh_recomputes_calculated_objects(tmp_path: Path) -> None:
@@ -234,8 +232,8 @@ def test_columns_match_by_model_name_too() -> None:
 
 
 def test_overrides_and_skip_tables() -> None:
-    model = pdax.from_tmdl(TMDL, data=data(), overrides={"Median Qty": "AVERAGE(Sales[Qty])"})
-    assert model.evaluate(pdax.ROW("m", model["Median Qty"])).item() == 3.0
+    model = pdax.from_tmdl(TMDL, data=data(), overrides={"Geo Mean Qty": "AVERAGE(Sales[Qty])"})
+    assert model.evaluate(pdax.ROW("m", model["Geo Mean Qty"])).item() == 3.0
     model = pdax.from_tmdl(TMDL, data=data(), overrides={"units": pdax.BLANK()})
     assert model.evaluate(pdax.ROW("u", model["Units"])).item() is None
     with pytest.raises(ModelError, match="overrides name objects the model doesn't have"):
@@ -286,7 +284,7 @@ def test_unsupported_calculated_column_names_itself() -> None:
     raw = spec()
     product_table = raw["model"]["tables"][0]
     calc = next(c for c in product_table["columns"] if c.get("type") == "calculated")
-    calc["expression"] = "PERCENTILE.INC(Sales[Qty], 0.5)"
+    calc["expression"] = "GEOMEAN(Sales[Qty])"
     with pytest.raises(
         NotSupportedError, match=r"in the calculated column Product\[Product Sales\]"
     ):

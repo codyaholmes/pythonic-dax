@@ -246,6 +246,17 @@ def COALESCE(*value: ScalarArg) -> Expr:
     return build("COALESCE", [value])  # type: ignore[return-value]
 
 
+@_dax_function("COMBINEVALUES")
+def COMBINEVALUES(delimiter: ScalarArg, *expression: ScalarArg) -> Expr:
+    """DAX ``COMBINEVALUES(<delimiter>, <expression>[, <expression> ...])``
+
+    Joins values into text with a delimiter.
+
+    Evaluated from Phase 11.
+    """
+    return build("COMBINEVALUES", [delimiter, expression])  # type: ignore[return-value]
+
+
 @_dax_function("CONCATENATE")
 def CONCATENATE(text1: ScalarArg, text2: ScalarArg) -> Expr:
     """DAX ``CONCATENATE(<text1>, <text2>)``
@@ -646,6 +657,17 @@ def EOMONTH(start_date: ScalarArg, months: ScalarArg) -> Expr:
     return build("EOMONTH", [start_date, months])  # type: ignore[return-value]
 
 
+@_dax_function("ERROR")
+def ERROR(text: ScalarArg) -> Expr:
+    """DAX ``ERROR(<text>)``
+
+    Raises an error with a message.
+
+    Evaluated from Phase 11.
+    """
+    return build("ERROR", [text])  # type: ignore[return-value]
+
+
 @_dax_function("EXACT")
 def EXACT(text1: ScalarArg, text2: ScalarArg) -> Expr:
     """DAX ``EXACT(<text1>, <text2>)``
@@ -737,6 +759,28 @@ def FIRSTDATE(dates: DatesArg) -> TableExpr:
     Evaluated from Phase 7.
     """
     return build("FIRSTDATE", [dates])  # type: ignore[return-value]
+
+
+@_dax_function("FIRSTNONBLANK")
+def FIRSTNONBLANK(column: Column, expression: ScalarArg) -> TableExpr:
+    """DAX ``FIRSTNONBLANK(<column>, <expression>)``
+
+    The first value of the column for which the expression isn't BLANK.
+
+    Evaluated from Phase 11.
+    """
+    return build("FIRSTNONBLANK", [column, expression])  # type: ignore[return-value]
+
+
+@_dax_function("FIRSTNONBLANKVALUE")
+def FIRSTNONBLANKVALUE(column: Column, expression: ScalarArg) -> Expr:
+    """DAX ``FIRSTNONBLANKVALUE(<column>, <expression>)``
+
+    The expression's first non-BLANK value, in the order of the column.
+
+    Evaluated from Phase 11.
+    """
+    return build("FIRSTNONBLANKVALUE", [column, expression])  # type: ignore[return-value]
 
 
 @_dax_function("FIXED")
@@ -956,6 +1000,17 @@ def ISERROR(value: ScalarArg) -> Expr:
     return build("ISERROR", [value])  # type: ignore[return-value]
 
 
+@_dax_function("ISEVEN")
+def ISEVEN(number: ScalarArg) -> Expr:
+    """DAX ``ISEVEN(<number>)``
+
+    TRUE when the number is even.
+
+    Evaluated from Phase 11.
+    """
+    return build("ISEVEN", [number])  # type: ignore[return-value]
+
+
 @_dax_function("ISFILTERED")
 def ISFILTERED(table_or_column: TableOrColumnArg) -> Expr:
     """DAX ``ISFILTERED(<table_or_column>)``
@@ -1000,6 +1055,17 @@ def ISNUMBER(value: ScalarArg) -> Expr:
     return build("ISNUMBER", [value])  # type: ignore[return-value]
 
 
+@_dax_function("ISODD")
+def ISODD(number: ScalarArg) -> Expr:
+    """DAX ``ISODD(<number>)``
+
+    TRUE when the number is odd.
+
+    Evaluated from Phase 11.
+    """
+    return build("ISODD", [number])  # type: ignore[return-value]
+
+
 @_dax_function("ISTEXT")
 def ISTEXT(value: ScalarArg) -> Expr:
     """DAX ``ISTEXT(<value>)``
@@ -1031,6 +1097,28 @@ def LASTDATE(dates: DatesArg) -> TableExpr:
     Evaluated from Phase 7.
     """
     return build("LASTDATE", [dates])  # type: ignore[return-value]
+
+
+@_dax_function("LASTNONBLANK")
+def LASTNONBLANK(column: Column, expression: ScalarArg) -> TableExpr:
+    """DAX ``LASTNONBLANK(<column>, <expression>)``
+
+    The last value of the column for which the expression isn't BLANK.
+
+    Evaluated from Phase 11.
+    """
+    return build("LASTNONBLANK", [column, expression])  # type: ignore[return-value]
+
+
+@_dax_function("LASTNONBLANKVALUE")
+def LASTNONBLANKVALUE(column: Column, expression: ScalarArg) -> Expr:
+    """DAX ``LASTNONBLANKVALUE(<column>, <expression>)``
+
+    The expression's last non-BLANK value, in the order of the column.
+
+    Evaluated from Phase 11.
+    """
+    return build("LASTNONBLANKVALUE", [column, expression])  # type: ignore[return-value]
 
 
 @_dax_function("LEFT")
@@ -1108,6 +1196,28 @@ def MAXX(table: TableArg, expression: ScalarArg) -> Expr:
     Evaluated from Phase 5.
     """
     return build("MAXX", [table, expression])  # type: ignore[return-value]
+
+
+@_dax_function("MEDIAN")
+def MEDIAN(column: Column) -> Expr:
+    """DAX ``MEDIAN(<column>)``
+
+    The median of the numbers in a column.
+
+    Evaluated from Phase 11.
+    """
+    return build("MEDIAN", [column])  # type: ignore[return-value]
+
+
+@_dax_function("MEDIANX")
+def MEDIANX(table: TableArg, expression: ScalarArg) -> Expr:
+    """DAX ``MEDIANX(<table>, <expression>)``
+
+    The median of an expression.
+
+    Evaluated from Phase 11.
+    """
+    return build("MEDIANX", [table, expression])  # type: ignore[return-value]
 
 
 @_dax_function("MID")
@@ -1196,6 +1306,22 @@ def NATURALLEFTOUTERJOIN(left: TableArg, right: TableArg) -> TableExpr:
     Evaluated from Phase 5.
     """
     return build("NATURALLEFTOUTERJOIN", [left, right])  # type: ignore[return-value]
+
+
+@_dax_function("NETWORKDAYS")
+def NETWORKDAYS(
+    start_date: ScalarArg,
+    end_date: ScalarArg,
+    weekend: ScalarArg | _Omitted = OMITTED,
+    holidays: TableArg | _Omitted = OMITTED,
+) -> Expr:
+    """DAX ``NETWORKDAYS(<start_date>, <end_date>[, <weekend>][, <holidays>])``
+
+    The number of whole workdays between two dates, both included.
+
+    Evaluated from Phase 11.
+    """
+    return build("NETWORKDAYS", [start_date, end_date, weekend, holidays])  # type: ignore[return-value]
 
 
 @_dax_function("NEXTDAY")
@@ -1359,6 +1485,118 @@ def PARTITIONBY(*column: Column) -> TableExpr:
     return build("PARTITIONBY", [column])  # type: ignore[return-value]
 
 
+@_dax_function("PATH")
+def PATH(id_columnName: Column, parent_columnName: Column) -> Expr:
+    """DAX ``PATH(<id_columnName>, <parent_columnName>)``
+
+    The IDs of a row's parents, from the top, separated by |.
+
+    Evaluated from Phase 11.
+    """
+    return build("PATH", [id_columnName, parent_columnName])  # type: ignore[return-value]
+
+
+@_dax_function("PATHCONTAINS")
+def PATHCONTAINS(path: ScalarArg, item: ScalarArg) -> Expr:
+    """DAX ``PATHCONTAINS(<path>, <item>)``
+
+    TRUE when the path contains the item.
+
+    Evaluated from Phase 11.
+    """
+    return build("PATHCONTAINS", [path, item])  # type: ignore[return-value]
+
+
+@_dax_function("PATHITEM")
+def PATHITEM(path: ScalarArg, position: ScalarArg, type_: KeywordArg | _Omitted = OMITTED) -> Expr:
+    """DAX ``PATHITEM(<path>, <position>[, <type>])``
+
+    The item at a position of a path, counting from the left.
+
+    Evaluated from Phase 11.
+    """
+    return build("PATHITEM", [path, position, type_])  # type: ignore[return-value]
+
+
+@_dax_function("PATHITEMREVERSE")
+def PATHITEMREVERSE(
+    path: ScalarArg, position: ScalarArg, type_: KeywordArg | _Omitted = OMITTED
+) -> Expr:
+    """DAX ``PATHITEMREVERSE(<path>, <position>[, <type>])``
+
+    The item at a position of a path, counting from the right.
+
+    Evaluated from Phase 11.
+    """
+    return build("PATHITEMREVERSE", [path, position, type_])  # type: ignore[return-value]
+
+
+@_dax_function("PATHLENGTH")
+def PATHLENGTH(path: ScalarArg) -> Expr:
+    """DAX ``PATHLENGTH(<path>)``
+
+    The number of items in a path.
+
+    Evaluated from Phase 11.
+    """
+    return build("PATHLENGTH", [path])  # type: ignore[return-value]
+
+
+@_dax_function("PERCENTILE.EXC")
+def PERCENTILE_EXC(column: Column, k: ScalarArg) -> Expr:
+    """DAX ``PERCENTILE.EXC(<column>, <k>)``
+
+    The k-th percentile of a column, k from 0 to 1 exclusive.
+
+    Evaluated from Phase 11.
+    """
+    return build("PERCENTILE.EXC", [column, k])  # type: ignore[return-value]
+
+
+@_dax_function("PERCENTILE.INC")
+def PERCENTILE_INC(column: Column, k: ScalarArg) -> Expr:
+    """DAX ``PERCENTILE.INC(<column>, <k>)``
+
+    The k-th percentile of a column, k from 0 to 1 inclusive.
+
+    Evaluated from Phase 11.
+    """
+    return build("PERCENTILE.INC", [column, k])  # type: ignore[return-value]
+
+
+@_dax_function("PERCENTILEX.EXC")
+def PERCENTILEX_EXC(table: TableArg, expression: ScalarArg, k: ScalarArg) -> Expr:
+    """DAX ``PERCENTILEX.EXC(<table>, <expression>, <k>)``
+
+    The k-th percentile of an expression, k from 0 to 1 exclusive.
+
+    Evaluated from Phase 11.
+    """
+    return build("PERCENTILEX.EXC", [table, expression, k])  # type: ignore[return-value]
+
+
+@_dax_function("PERCENTILEX.INC")
+def PERCENTILEX_INC(table: TableArg, expression: ScalarArg, k: ScalarArg) -> Expr:
+    """DAX ``PERCENTILEX.INC(<table>, <expression>, <k>)``
+
+    The k-th percentile of an expression, k from 0 to 1 inclusive.
+
+    Evaluated from Phase 11.
+    """
+    return build("PERCENTILEX.INC", [table, expression, k])  # type: ignore[return-value]
+
+
+@_dax_function("PI")
+def PI() -> Expr:
+    """DAX ``PI()``
+
+    The number pi.
+
+    Evaluated from Phase 11.
+    """
+    return build("PI", [])  # type: ignore[return-value]
+
+
 @_dax_function("POWER")
 def POWER(number: ScalarArg, power: ScalarArg) -> Expr:
     """DAX ``POWER(<number>, <power>)``
@@ -1412,6 +1650,17 @@ def PREVIOUSYEAR(dates: DatesArg, year_end_date: ScalarArg | _Omitted = OMITTED)
     Evaluated from Phase 7.
     """
     return build("PREVIOUSYEAR", [dates, year_end_date])  # type: ignore[return-value]
+
+
+@_dax_function("PRODUCT")
+def PRODUCT(column: Column) -> Expr:
+    """DAX ``PRODUCT(<column>)``
+
+    Multiplies the numbers in a column.
+
+    Evaluated from Phase 11.
+    """
+    return build("PRODUCT", [column])  # type: ignore[return-value]
 
 
 @_dax_function("PRODUCTX")
@@ -1704,6 +1953,50 @@ def STARTOFYEAR(dates: DatesArg, year_end_date: ScalarArg | _Omitted = OMITTED) 
     return build("STARTOFYEAR", [dates, year_end_date])  # type: ignore[return-value]
 
 
+@_dax_function("STDEV.P")
+def STDEV_P(column: Column) -> Expr:
+    """DAX ``STDEV.P(<column>)``
+
+    The standard deviation of a population.
+
+    Evaluated from Phase 11.
+    """
+    return build("STDEV.P", [column])  # type: ignore[return-value]
+
+
+@_dax_function("STDEV.S")
+def STDEV_S(column: Column) -> Expr:
+    """DAX ``STDEV.S(<column>)``
+
+    The standard deviation of a sample.
+
+    Evaluated from Phase 11.
+    """
+    return build("STDEV.S", [column])  # type: ignore[return-value]
+
+
+@_dax_function("STDEVX.P")
+def STDEVX_P(table: TableArg, expression: ScalarArg) -> Expr:
+    """DAX ``STDEVX.P(<table>, <expression>)``
+
+    The population standard deviation.
+
+    Evaluated from Phase 11.
+    """
+    return build("STDEVX.P", [table, expression])  # type: ignore[return-value]
+
+
+@_dax_function("STDEVX.S")
+def STDEVX_S(table: TableArg, expression: ScalarArg) -> Expr:
+    """DAX ``STDEVX.S(<table>, <expression>)``
+
+    The sample standard deviation.
+
+    Evaluated from Phase 11.
+    """
+    return build("STDEVX.S", [table, expression])  # type: ignore[return-value]
+
+
 @_dax_function("SUBSTITUTE")
 def SUBSTITUTE(
     text: ScalarArg,
@@ -1861,6 +2154,28 @@ def TRUNC(number: ScalarArg, num_digits: ScalarArg | _Omitted = OMITTED) -> Expr
     return build("TRUNC", [number, num_digits])  # type: ignore[return-value]
 
 
+@_dax_function("UNICHAR")
+def UNICHAR(number: ScalarArg) -> Expr:
+    """DAX ``UNICHAR(<number>)``
+
+    The character with a Unicode number.
+
+    Evaluated from Phase 11.
+    """
+    return build("UNICHAR", [number])  # type: ignore[return-value]
+
+
+@_dax_function("UNICODE")
+def UNICODE(text: ScalarArg) -> Expr:
+    """DAX ``UNICODE(<text>)``
+
+    The Unicode number of the first character.
+
+    Evaluated from Phase 11.
+    """
+    return build("UNICODE", [text])  # type: ignore[return-value]
+
+
 @_dax_function("UNION")
 def UNION(*table: TableArg) -> TableExpr:
     """DAX ``UNION(<table>[, <table> ...])``
@@ -1894,6 +2209,28 @@ def USERELATIONSHIP(column1: Column, column2: Column) -> ModifierExpr:
     return build("USERELATIONSHIP", [column1, column2])  # type: ignore[return-value]
 
 
+@_dax_function("UTCNOW")
+def UTCNOW() -> Expr:
+    """DAX ``UTCNOW()``
+
+    The current date and time in UTC.
+
+    Evaluated from Phase 11.
+    """
+    return build("UTCNOW", [])  # type: ignore[return-value]
+
+
+@_dax_function("UTCTODAY")
+def UTCTODAY() -> Expr:
+    """DAX ``UTCTODAY()``
+
+    Today's date in UTC.
+
+    Evaluated from Phase 11.
+    """
+    return build("UTCTODAY", [])  # type: ignore[return-value]
+
+
 @_dax_function("VALUE")
 def VALUE(text: ScalarArg) -> Expr:
     """DAX ``VALUE(<text>)``
@@ -1914,6 +2251,50 @@ def VALUES(table_or_column: TableOrColumnArg) -> TableExpr:
     Evaluated from Phase 4.
     """
     return build("VALUES", [table_or_column])  # type: ignore[return-value]
+
+
+@_dax_function("VAR.P")
+def VAR_P(column: Column) -> Expr:
+    """DAX ``VAR.P(<column>)``
+
+    The variance of a population.
+
+    Evaluated from Phase 11.
+    """
+    return build("VAR.P", [column])  # type: ignore[return-value]
+
+
+@_dax_function("VAR.S")
+def VAR_S(column: Column) -> Expr:
+    """DAX ``VAR.S(<column>)``
+
+    The variance of a sample.
+
+    Evaluated from Phase 11.
+    """
+    return build("VAR.S", [column])  # type: ignore[return-value]
+
+
+@_dax_function("VARX.P")
+def VARX_P(table: TableArg, expression: ScalarArg) -> Expr:
+    """DAX ``VARX.P(<table>, <expression>)``
+
+    The population variance.
+
+    Evaluated from Phase 11.
+    """
+    return build("VARX.P", [table, expression])  # type: ignore[return-value]
+
+
+@_dax_function("VARX.S")
+def VARX_S(table: TableArg, expression: ScalarArg) -> Expr:
+    """DAX ``VARX.S(<table>, <expression>)``
+
+    The sample variance of an expression.
+
+    Evaluated from Phase 11.
+    """
+    return build("VARX.S", [table, expression])  # type: ignore[return-value]
 
 
 @_dax_function("WEEKDAY")
@@ -1991,6 +2372,7 @@ __all__ = [
     "CLOSINGBALANCEQUARTER",
     "CLOSINGBALANCEYEAR",
     "COALESCE",
+    "COMBINEVALUES",
     "CONCATENATE",
     "CONTAINSROW",
     "CONTAINSSTRING",
@@ -2027,6 +2409,7 @@ __all__ = [
     "ENDOFQUARTER",
     "ENDOFYEAR",
     "EOMONTH",
+    "ERROR",
     "EXACT",
     "EXCEPT",
     "EXP",
@@ -2035,6 +2418,8 @@ __all__ = [
     "FILTERS",
     "FIND",
     "FIRSTDATE",
+    "FIRSTNONBLANK",
+    "FIRSTNONBLANKVALUE",
     "FIXED",
     "FLOOR",
     "FORMAT",
@@ -2053,13 +2438,17 @@ __all__ = [
     "ISCROSSFILTERED",
     "ISEMPTY",
     "ISERROR",
+    "ISEVEN",
     "ISFILTERED",
     "ISINSCOPE",
     "ISLOGICAL",
     "ISNUMBER",
+    "ISODD",
     "ISTEXT",
     "KEEPFILTERS",
     "LASTDATE",
+    "LASTNONBLANK",
+    "LASTNONBLANKVALUE",
     "LEFT",
     "LEN",
     "LN",
@@ -2067,6 +2456,8 @@ __all__ = [
     "LOG10",
     "LOWER",
     "MAXX",
+    "MEDIAN",
+    "MEDIANX",
     "MID",
     "MINUTE",
     "MINX",
@@ -2075,6 +2466,7 @@ __all__ = [
     "MROUND",
     "NATURALINNERJOIN",
     "NATURALLEFTOUTERJOIN",
+    "NETWORKDAYS",
     "NEXTDAY",
     "NEXTMONTH",
     "NEXTQUARTER",
@@ -2088,11 +2480,22 @@ __all__ = [
     "OR",
     "PARALLELPERIOD",
     "PARTITIONBY",
+    "PATH",
+    "PATHCONTAINS",
+    "PATHITEM",
+    "PATHITEMREVERSE",
+    "PATHLENGTH",
+    "PERCENTILEX_EXC",
+    "PERCENTILEX_INC",
+    "PERCENTILE_EXC",
+    "PERCENTILE_INC",
+    "PI",
     "POWER",
     "PREVIOUSDAY",
     "PREVIOUSMONTH",
     "PREVIOUSQUARTER",
     "PREVIOUSYEAR",
+    "PRODUCT",
     "PRODUCTX",
     "QUARTER",
     "QUOTIENT",
@@ -2117,6 +2520,10 @@ __all__ = [
     "STARTOFMONTH",
     "STARTOFQUARTER",
     "STARTOFYEAR",
+    "STDEVX_P",
+    "STDEVX_S",
+    "STDEV_P",
+    "STDEV_S",
     "SUBSTITUTE",
     "SUM",
     "SUMX",
@@ -2130,11 +2537,19 @@ __all__ = [
     "TRIM",
     "TRUE",
     "TRUNC",
+    "UNICHAR",
+    "UNICODE",
     "UNION",
     "UPPER",
     "USERELATIONSHIP",
+    "UTCNOW",
+    "UTCTODAY",
     "VALUE",
     "VALUES",
+    "VARX_P",
+    "VARX_S",
+    "VAR_P",
+    "VAR_S",
     "WEEKDAY",
     "WEEKNUM",
     "WINDOW",

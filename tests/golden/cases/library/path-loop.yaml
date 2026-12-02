@@ -1,0 +1,22 @@
+id: library-path-loop
+description: >-
+  PATH over parents that loop back (1 under 2, 2 under 1) is an error naming the loop. Here
+  the engine raises it when the calculated column is added, as Power BI does on refresh
+  (checked with DEFINE COLUMN Emp[P] = PATH(Emp[Id], Emp[Parent]) EVALUATE Emp).
+source: powerbi
+reference: Power BI Desktop, query tool, made-up data (query-scoped DEFINE TABLE Emp = DATATABLE(...) with the rows below)
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    Emp:
+      columns: {Id: integer, Parent: integer}
+      rows:
+      - [1, 2]
+      - [2, 1]
+      - [3, null]
+  relationships: []
+python: |
+  model.add_column(Emp, "P", PATH(Emp["Id"], Emp["Parent"]))
+  result = model.evaluate(Emp)
+expected:
+  error: {type: DaxError, message_matches: "The PATH function has found the following loop '1\\|2\\|1'"}

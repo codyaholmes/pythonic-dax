@@ -13,6 +13,7 @@ Phase numbers follow the project plan:
 * 5: iterators and table functions
 * 6: scalar function library
 * 7: time intelligence
+* 11: common functions added after the plan (statistics, FIRSTNONBLANK, PATH ...)
 """
 
 from __future__ import annotations
@@ -60,6 +61,14 @@ _BY_PHASE: Final[dict[int, tuple[str, ...]]] = {
         "STARTOFYEAR", "ENDOFMONTH", "ENDOFQUARTER", "ENDOFYEAR", "OPENINGBALANCEMONTH",
         "OPENINGBALANCEQUARTER", "OPENINGBALANCEYEAR", "CLOSINGBALANCEMONTH",
         "CLOSINGBALANCEQUARTER", "CLOSINGBALANCEYEAR",
+    ),
+    11: (
+        "MEDIAN", "MEDIANX", "PERCENTILE.INC", "PERCENTILE.EXC", "PERCENTILEX.INC",
+        "PERCENTILEX.EXC", "STDEV.S", "STDEV.P", "STDEVX.S", "STDEVX.P", "VAR.S", "VAR.P",
+        "VARX.S", "VARX.P", "PRODUCT", "FIRSTNONBLANK", "LASTNONBLANK",
+        "FIRSTNONBLANKVALUE", "LASTNONBLANKVALUE", "PATH", "PATHLENGTH", "PATHITEM",
+        "PATHITEMREVERSE", "PATHCONTAINS", "UNICHAR", "UNICODE", "COMBINEVALUES", "ERROR",
+        "PI", "ISEVEN", "ISODD", "UTCNOW", "UTCTODAY", "NETWORKDAYS",
     ),
 }
 # fmt: on

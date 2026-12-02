@@ -128,8 +128,8 @@ def test_unknown_names(model: pdax.Model) -> None:
         model.parse_dax("SUM(Product[Price])")
     with pytest.raises(DaxError, match="Failed to resolve name 'Nope'"):
         model.parse_dax("COUNTROWS(Nope)")
-    with pytest.raises(NotSupportedError, match=r"PERCENTILE\.INC"):
-        model.parse_dax("PERCENTILE.INC(Product[ProductKey], 0.5)")
+    with pytest.raises(NotSupportedError, match=r"GEOMEAN"):
+        model.parse_dax("GEOMEAN(Product[ProductKey])")
 
 
 def test_python_checks_apply_to_text(model: pdax.Model) -> None:

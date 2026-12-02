@@ -1,0 +1,61 @@
+id: library-path
+description: >-
+  PATH lists a row's ID and its parents' IDs from the top, joined by |. PATHLENGTH counts
+  the items, PATHITEM and PATHITEMREVERSE pick one (as text, or as a whole number with
+  INTEGER; BLANK when the position is out of range) and PATHCONTAINS looks for an item,
+  converting a number to text.
+source: powerbi
+reference: Power BI Desktop, query tool, made-up data (query-scoped DEFINE TABLE Emp = DATATABLE(...) with the rows below)
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    Emp:
+      columns: {Id: integer, Parent: integer, Name: string}
+      rows:
+      - [1, null, Ann]
+      - [2, 1, Bob]
+      - [3, 1, Cy]
+      - [4, 2, Di]
+      - [5, 4, Ed]
+  relationships: []
+python: |
+  model.add_column(Emp, "P", PATH(Emp["Id"], Emp["Parent"]))
+  p = Emp["P"]
+  result = model.evaluate(SELECTCOLUMNS(Emp, {
+      "Id": Emp["Id"],
+      "P": p,
+      "len": PATHLENGTH(p),
+      "i2": PATHITEM(p, 2),
+      "i2i": PATHITEM(p, 2, INTEGER),
+      "r1": PATHITEMREVERSE(p, 1, INTEGER),
+      "r2": PATHITEMREVERSE(p, 2),
+      "i9": PATHITEM(p, 9),
+      "i0": PATHITEM(p, 0),
+      "has2": PATHCONTAINS(p, 2),
+      "has2t": PATHCONTAINS(p, "2"),
+  }))
+dax: |
+  DEFINE
+      COLUMN Emp[P] = PATH(Emp[Id], Emp[Parent])
+  EVALUATE
+      SELECTCOLUMNS(Emp, "Id", Emp[Id], "P", Emp[P], "len", PATHLENGTH(Emp[P]), "i2", PATHITEM(Emp[P], 2), "i2i", PATHITEM(Emp[P], 2, INTEGER), "r1", PATHITEMREVERSE(Emp[P], 1, INTEGER), "r2", PATHITEMREVERSE(Emp[P], 2), "i9", PATHITEM(Emp[P], 9), "i0", PATHITEM(Emp[P], 0), "has2", PATHCONTAINS(Emp[P], 2), "has2t", PATHCONTAINS(Emp[P], "2"))
+expected:
+  ordered: false
+  columns:
+    '[Id]': integer
+    '[P]': string
+    '[len]': integer
+    '[i2]': string
+    '[i2i]': integer
+    '[r1]': integer
+    '[r2]': string
+    '[i9]': string
+    '[i0]': string
+    '[has2]': boolean
+    '[has2t]': boolean
+  rows:
+  - [1, "1", 1, null, null, 1, null, null, null, false, false]
+  - [2, "1|2", 2, "2", 2, 2, "1", null, null, true, true]
+  - [3, "1|3", 2, "3", 3, 3, "1", null, null, false, false]
+  - [4, "1|2|4", 3, "2", 2, 4, "2", null, null, true, true]
+  - [5, "1|2|4|5", 4, "2", 2, 5, "4", null, null, true, true]

@@ -1,0 +1,55 @@
+id: library-networkdays
+description: >-
+  NETWORKDAYS counts the days from start to end, both included, that aren't weekend days
+  or holidays. It is negative when the end comes first, ignores the time of day, takes
+  Excel's weekend codes (1 Saturday and Sunday, 7 Friday and Saturday, 11 Sunday only)
+  and a table of holidays (a holiday on a weekend counts once), and reads a BLANK start
+  as 30 December 1899.
+source: powerbi
+reference: Power BI Desktop, query tool, no table data
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    Customer:
+      columns: {CustomerKey: integer}
+      rows:
+      - [1]
+  relationships: []
+python: |
+  jan1, jan31 = DATE(2024, 1, 1), DATE(2024, 1, 31)
+  result = model.evaluate(ROW(
+      "month", NETWORKDAYS(jan1, jan31),
+      "backwards", NETWORKDAYS(jan31, jan1),
+      "weekend", NETWORKDAYS(DATE(2024, 1, 6), DATE(2024, 1, 7)),
+      "sundays", NETWORKDAYS(jan1, jan31, 11),
+      "fri_sat", NETWORKDAYS(jan1, jan31, 7),
+      "sun_mon", NETWORKDAYS(jan1, jan31, 2),
+      "saturdays", NETWORKDAYS(jan1, jan31, 17),
+      "holidays", NETWORKDAYS(jan1, jan31, 1, [DATE(2024, 1, 1), DATE(2024, 1, 15), DATE(2024, 1, 13)]),
+      "one_day", NETWORKDAYS(jan1, jan1),
+      "saturday", NETWORKDAYS(DATE(2024, 1, 6), DATE(2024, 1, 6)),
+      "times", NETWORKDAYS(jan1 + 0.7, DATE(2024, 1, 2) + 0.2),
+      "back_week", NETWORKDAYS(DATE(2024, 1, 7), jan1),
+      "blank_start", NETWORKDAYS(BLANK(), DATE(2024, 1, 5)),
+  ))
+dax: |
+  EVALUATE
+      ROW("month", NETWORKDAYS(DATE(2024, 1, 1), DATE(2024, 1, 31)), "backwards", NETWORKDAYS(DATE(2024, 1, 31), DATE(2024, 1, 1)), "weekend", NETWORKDAYS(DATE(2024, 1, 6), DATE(2024, 1, 7)), "sundays", NETWORKDAYS(DATE(2024, 1, 1), DATE(2024, 1, 31), 11), "fri_sat", NETWORKDAYS(DATE(2024, 1, 1), DATE(2024, 1, 31), 7), "sun_mon", NETWORKDAYS(DATE(2024, 1, 1), DATE(2024, 1, 31), 2), "saturdays", NETWORKDAYS(DATE(2024, 1, 1), DATE(2024, 1, 31), 17), "holidays", NETWORKDAYS(DATE(2024, 1, 1), DATE(2024, 1, 31), 1, {DATE(2024, 1, 1), DATE(2024, 1, 15), DATE(2024, 1, 13)}), "one_day", NETWORKDAYS(DATE(2024, 1, 1), DATE(2024, 1, 1)), "saturday", NETWORKDAYS(DATE(2024, 1, 6), DATE(2024, 1, 6)), "times", NETWORKDAYS(DATE(2024, 1, 1) + 0.7, DATE(2024, 1, 2) + 0.2), "back_week", NETWORKDAYS(DATE(2024, 1, 7), DATE(2024, 1, 1)), "blank_start", NETWORKDAYS(BLANK(), DATE(2024, 1, 5)))
+expected:
+  ordered: false
+  columns:
+    '[month]': integer
+    '[backwards]': integer
+    '[weekend]': integer
+    '[sundays]': integer
+    '[fri_sat]': integer
+    '[sun_mon]': integer
+    '[saturdays]': integer
+    '[holidays]': integer
+    '[one_day]': integer
+    '[saturday]': integer
+    '[times]': integer
+    '[back_week]': integer
+    '[blank_start]': integer
+  rows:
+  - [23, -23, 0, 27, 23, 22, 27, 21, 1, 0, 2, -5, 32355]

@@ -1,0 +1,84 @@
+id: library-text-and-number-extras
+description: >-
+  UNICHAR rounds half away from zero (65.5 is B) and returns BLANK for BLANK; UNICODE gives
+  the first character's code point, BLANK for BLANK or "". COMBINEVALUES joins values as
+  & would (BLANK is empty). ISEVEN and ISODD round half away from zero too (ISODD(4.5) is
+  TRUE, ISEVEN(-2.5) is FALSE), read BLANK as 0 and convert text. ERROR raises an error
+  that IFERROR catches.
+source: powerbi
+reference: Power BI Desktop, query tool, no table data
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    Customer:
+      columns: {CustomerKey: integer}
+      rows:
+      - [1]
+  relationships: []
+python: |
+  result = model.evaluate(ROW(
+      "u1", UNICHAR(9650),
+      "u2", UNICHAR(128512),
+      "u3", UNICHAR(65.7),
+      "u655", UNICHAR(65.5),
+      "u665", UNICHAR(66.5),
+      "u644", UNICHAR(65.4),
+      "ub", UNICHAR(BLANK()),
+      "ubad", IFERROR(UNICHAR(0), "err"),
+      "c1", UNICODE("A"),
+      "c2", UNICODE("éx"),
+      "cemo", UNICODE(UNICHAR(128512)),
+      "cb", UNICODE(BLANK()),
+      "ce", UNICODE(""),
+      "cv", COMBINEVALUES("|", "a", 1, BLANK(), 2.5, TRUE()),
+      "cvb", COMBINEVALUES(",", BLANK(), BLANK()),
+      "cvn", COMBINEVALUES("-", 1.0, DIVIDE(1, 3), CURRENCY(2)),
+      "pi", PI(),
+      "ev", ISEVEN(4),
+      "od49", ISODD(4.9),
+      "od45", ISODD(4.5),
+      "od44", ISODD(4.4),
+      "od55", ISODD(5.5),
+      "ev_25", ISEVEN(-2.5),
+      "ev_35", ISEVEN(-3.5),
+      "evb", ISEVEN(BLANK()),
+      "odt", ISODD("3"),
+      "err", IFERROR(ERROR("boom"), 1),
+      "iserr", ISERROR(ERROR("x")),
+  ))
+dax: |
+  EVALUATE
+      ROW("u1", UNICHAR(9650), "u2", UNICHAR(128512), "u3", UNICHAR(65.7), "u655", UNICHAR(65.5), "u665", UNICHAR(66.5), "u644", UNICHAR(65.4), "ub", UNICHAR(BLANK()), "ubad", IFERROR(UNICHAR(0), "err"), "c1", UNICODE("A"), "c2", UNICODE("éx"), "cemo", UNICODE(UNICHAR(128512)), "cb", UNICODE(BLANK()), "ce", UNICODE(""), "cv", COMBINEVALUES("|", "a", 1, BLANK(), 2.5, TRUE()), "cvb", COMBINEVALUES(",", BLANK(), BLANK()), "cvn", COMBINEVALUES("-", 1.0, DIVIDE(1, 3), CURRENCY(2)), "pi", PI(), "ev", ISEVEN(4), "od49", ISODD(4.9), "od45", ISODD(4.5), "od44", ISODD(4.4), "od55", ISODD(5.5), "ev_25", ISEVEN(-2.5), "ev_35", ISEVEN(-3.5), "evb", ISEVEN(BLANK()), "odt", ISODD("3"), "err", IFERROR(ERROR("boom"), 1), "iserr", ISERROR(ERROR("x")))
+expected:
+  ordered: false
+  columns:
+    '[u1]': string
+    '[u2]': string
+    '[u3]': string
+    '[u655]': string
+    '[u665]': string
+    '[u644]': string
+    '[ub]': string
+    '[ubad]': string
+    '[c1]': integer
+    '[c2]': integer
+    '[cemo]': integer
+    '[cb]': integer
+    '[ce]': integer
+    '[cv]': string
+    '[cvb]': string
+    '[cvn]': string
+    '[pi]': decimal
+    '[ev]': boolean
+    '[od49]': boolean
+    '[od45]': boolean
+    '[od44]': boolean
+    '[od55]': boolean
+    '[ev_25]': boolean
+    '[ev_35]': boolean
+    '[evb]': boolean
+    '[odt]': boolean
+    '[err]': integer
+    '[iserr]': boolean
+  rows:
+  - ["▲", "😀", "B", "B", "C", "A", null, "err", 65, 233, 128512, null, null, "a|1||2.5|TRUE", ",", "1-0.333333333333333-2", 3.141592653589793, true, true, true, false, false, false, true, true, true, 1, true]

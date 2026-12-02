@@ -22,6 +22,7 @@ import datetime as dt
 import itertools
 import re
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from typing import Any
 
 from ._evaluate import (
@@ -498,6 +499,77 @@ def _calendarauto(ev: Evaluator, args: list[Any], ctx: Context) -> TableValue:
     return _calendar_frame(first, last)
 
 
+# --- FIRSTNONBLANK and friends ------------------------------------------------------------
+
+
+def _nonblank_values(ev: Evaluator, column: Any, ctx: Context, fn: str) -> list[Value]:
+    """The column's distinct visible non-BLANK values, sorted the way DAX sorts them."""
+    from . import _scalar as sc
+
+    if ctx.rows:
+        raise NotSupportedError(f"{fn} inside a row context")
+    if not is_column(column):
+        raise NotSupportedError(f"{fn} over a table expression")
+    if column.data_type is DaxType.BOOLEAN:
+        raise NotSupportedError(f"{fn} over a True/False column")
+    values = [v for v in ev.column_distinct(column, ctx, blank=True).to_list() if v is not None]
+    if column.data_type is DaxType.STRING:
+        if not all(sc._ORDERABLE_TEXT.match(v) for v in values):
+            raise NotSupportedError(f"{fn} over text that isn't plain letters, digits and spaces")
+        if len({v.lower() for v in values}) != len(values):
+            raise NotSupportedError(f"{fn} over text values that differ only by case")
+        return sorted(values, key=str.lower)
+    return sorted(values)
+
+
+def _value_rows(column: Any, values: list[Value]) -> tuple[Frame, list[Any]]:
+    from ._evaluate import FrameRow
+
+    frame = Frame(
+        [ResultColumn(f"{column.table.name}[{column.name}]", column.data_type, column)],
+        [[v] for v in values],
+    )
+    return frame, [FrameRow(frame, i) for i in range(len(values))]
+
+
+def _nonblank(last: bool) -> DateSetHandler:
+    """FIRSTNONBLANK and LASTNONBLANK: the first (or last) value of the column for which
+    the expression, evaluated in a row context on that value, isn't BLANK. There is no
+    context transition: a measure transitions on its own, a plain SUM doesn't."""
+    fn = "LASTNONBLANK" if last else "FIRSTNONBLANK"
+
+    def handler(ev: Evaluator, args: list[Any], ctx: Context) -> TableValue:
+        column, expr = args
+        values = _nonblank_values(ev, column, ctx, fn)
+        frame, rows = _value_rows(column, values)
+        order = reversed(range(len(rows))) if last else range(len(rows))
+        for i in order:
+            if ev.scalar(expr, replace(ctx, rows=(rows[i],))) is not None:
+                return Frame(frame.columns, [frame.rows[i]])
+        return Frame(frame.columns, [])
+
+    return handler
+
+
+def _nonblank_value(last: bool) -> Callable[..., Value]:
+    """FIRSTNONBLANKVALUE and LASTNONBLANKVALUE: the expression's first (or last)
+    non-BLANK value, evaluated with each value of the column as a filter."""
+    fn = "LASTNONBLANKVALUE" if last else "FIRSTNONBLANKVALUE"
+
+    def handler(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+        column, expr = args
+        values = _nonblank_values(ev, column, ctx, fn)
+        _, rows = _value_rows(column, values)
+        for row in reversed(rows) if last else rows:
+            inner = ev._transition(replace(ctx, rows=(row,)), keep_env=True)
+            value = ev.scalar(expr, inner)
+            if value is not None:
+                return value
+        return None
+
+    return handler
+
+
 TABLES: dict[str, DateSetHandler] = {
     "CALENDAR": _calendar,
     "CALENDARAUTO": _calendarauto,
@@ -525,6 +597,8 @@ TABLES: dict[str, DateSetHandler] = {
     "ENDOFMONTH": _bound(1, end=True),
     "ENDOFQUARTER": _bound(3, end=True),
     "ENDOFYEAR": _bound(12, end=True, fiscal=True),
+    "FIRSTNONBLANK": _nonblank(last=False),
+    "LASTNONBLANK": _nonblank(last=True),
 }
 
 SCALAR: dict[str, Callable[..., Value]] = {
@@ -537,4 +611,6 @@ SCALAR: dict[str, Callable[..., Value]] = {
     "CLOSINGBALANCEMONTH": _balance(1, closing=True),
     "CLOSINGBALANCEQUARTER": _balance(3, closing=True),
     "CLOSINGBALANCEYEAR": _balance(12, closing=True),
+    "FIRSTNONBLANKVALUE": _nonblank_value(last=False),
+    "LASTNONBLANKVALUE": _nonblank_value(last=True),
 }
