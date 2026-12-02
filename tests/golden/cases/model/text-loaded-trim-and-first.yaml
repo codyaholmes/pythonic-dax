@@ -1,0 +1,48 @@
+id: text-loaded-trim-and-first
+description: >
+  Loaded text loses its trailing spaces (leading spaces stay), and values that differ
+  only by case all show the first spelling loaded, even when a later one is "nicer".
+  A calculated column keeps the text it computes, trailing spaces included (Power
+  BI also keeps its case variants apart, which the engine still refuses).
+source: powerbi
+reference: Power BI Desktop, query tool, made-up data (import tables TxtCase2 and TxtCase3 in Test Landing, rows from M #table, model calculated column C)
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  options: {text_spellings: first}
+  tables:
+    Names:
+      columns: {Acct: integer, First: string}
+      rows:
+        - [1, "ana "]
+        - [2, ANA]
+        - [3, Ana]
+        - [4, bEN]
+        - [5, Ben]
+        - [6, "solo "]
+        - [7, " lead"]
+python: |
+  model.add_column(Names, "C", SWITCH(Names["Acct"], 1, "q ", 3, "x", "r "))
+  result = model.evaluate(
+      ADDCOLUMNS(Names, {"Len": LEN(Names["First"]), "LenC": LEN(Names["C"])})
+  )
+dax: |
+  DEFINE
+      COLUMN Names[C] = SWITCH(Names[Acct], 1, "q ", 3, "x", "r ")
+  EVALUATE
+      ADDCOLUMNS(Names, "Len", LEN(Names[First]), "LenC", LEN(Names[C]))
+expected:
+  ordered: false
+  columns:
+    Names[Acct]: integer
+    Names[First]: string
+    Names[C]: string
+    '[Len]': integer
+    '[LenC]': integer
+  rows:
+    - [1, ana, "q ", 3, 2]
+    - [2, ana, "r ", 3, 2]
+    - [3, ana, x, 3, 1]
+    - [4, bEN, "r ", 3, 2]
+    - [5, bEN, "r ", 3, 2]
+    - [6, solo, "r ", 4, 2]
+    - [7, " lead", "r ", 5, 2]

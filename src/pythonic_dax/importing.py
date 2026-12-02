@@ -78,6 +78,7 @@ def from_tmdl(
     overrides: Mapping[str, Any] | None = None,
     measures: bool | Sequence[str] = True,
     calculated_columns: bool = True,
+    text_spellings: str = "refuse",
 ) -> Model:
     """Build a model from a TMDL folder (a ``.SemanticModel`` folder or its ``definition``).
 
@@ -92,10 +93,11 @@ def from_tmdl(
     ``calculated_columns=False`` leaves out the calculated columns. A measure that reads
     one still imports and raises :class:`NotSupportedError` when it's used, and a
     relationship, sort-by column or hierarchy that needs one is left out too.
+    ``text_spellings`` is passed to :class:`Model`.
     """
     return build(
         _tmdl.read_folder(path), data, culture, skip_tables, overrides, measures,
-        calculated_columns,
+        calculated_columns, text_spellings,
     )  # fmt: skip
 
 
@@ -108,11 +110,14 @@ def from_bim(
     overrides: Mapping[str, Any] | None = None,
     measures: bool | Sequence[str] = True,
     calculated_columns: bool = True,
+    text_spellings: str = "refuse",
 ) -> Model:
     """Build a model from a ``model.bim`` file (the JSON model of Analysis Services and
     older Power BI projects). The options are the same as :func:`from_tmdl`."""
     raw = json.loads(Path(path).read_text(encoding="utf-8-sig"))
-    return build(raw, data, culture, skip_tables, overrides, measures, calculated_columns)
+    return build(
+        raw, data, culture, skip_tables, overrides, measures, calculated_columns, text_spellings
+    )
 
 
 # --- building ----------------------------------------------------------------------
@@ -126,14 +131,16 @@ def build(
     overrides: Mapping[str, Any] | None = None,
     measures: bool | Sequence[str] = True,
     calculated_columns: bool = True,
+    text_spellings: str = "refuse",
 ) -> Model:
     """Build a model from a ``model.bim`` style dictionary."""
     spec = raw.get("model", raw)
     if not isinstance(spec, dict) or "tables" not in spec:
         raise ModelError("this isn't a semantic model: it has no tables")
     return _Importer(
-        spec, data, culture, skip_tables, overrides or {}, measures, calculated_columns
-    ).run()
+        spec, data, culture, skip_tables, overrides or {}, measures, calculated_columns,
+        text_spellings,
+    ).run()  # fmt: skip
 
 
 class _Importer:
@@ -146,6 +153,7 @@ class _Importer:
         overrides: Mapping[str, Any],
         measures: bool | Sequence[str] = True,
         calculated_columns: bool = True,
+        text_spellings: str = "refuse",
     ) -> None:
         self.spec = spec
         if isinstance(measures, str):
@@ -163,6 +171,7 @@ class _Importer:
         self.model = Model(
             description=_text(spec.get("description")),
             culture=spec.get("culture") or "en-US",
+            text_spellings=text_spellings,
         )
         self.model.annotations = _annotation_dict(spec)
         self.notes = self.model.import_notes

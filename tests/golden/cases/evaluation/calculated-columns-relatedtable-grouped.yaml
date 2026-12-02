@@ -1,0 +1,70 @@
+id: calculated-columns-relatedtable-grouped
+description: >
+  Calculated columns that aggregate after a context transition (RELATEDTABLE,
+  CALCULATE, a measure), including through the row's one-side table (an invoice sees
+  its patient's visits), unmatched keys and a lookup table nothing relates to.
+  These shapes are computed for all rows at once.
+source: documented
+reference: https://learn.microsoft.com/en-us/dax/relatedtable-function-dax
+powerbi_version: null
+model:
+  tables:
+    Patients:
+      columns: {Acct: integer, Name: string}
+      rows:
+        - [1, Ann]
+        - [2, Bob]
+        - [3, Cy]
+    Invoices:
+      columns: {InvoiceId: integer, Acct: integer, Amount: decimal}
+      rows:
+        - [100, 1, 10.0]
+        - [101, 1, 5.5]
+        - [102, 2, 7.0]
+        - [103, 9, 1.0]
+    Visits:
+      columns: {Acct: integer, Minutes: integer}
+      rows:
+        - [1, 10]
+        - [2, 20]
+        - [2, 30]
+    Words:
+      columns: {ID: integer, Word: string}
+      rows:
+        - [1, call]
+        - [2, text]
+  relationships:
+    - from: Invoices[Acct]
+      to: Patients[Acct]
+    - from: Visits[Acct]
+      to: Patients[Acct]
+python: |
+  total = model.add_measure("Total", SUM(Invoices["Amount"]), table=Invoices)
+  model.add_column(Patients, "Invoices", COUNTROWS(RELATEDTABLE(Invoices)))
+  model.add_column(Patients, "Spend", total)
+  model.add_column(Invoices, "PatientVisits", CALCULATE(SUM(Visits["Minutes"])))
+  model.add_column(Invoices, "Words", CALCULATE(COUNTROWS(Words)))
+  assert Patients.data["Invoices"].to_list() == [2, 1, None]
+  assert Patients.data["Spend"].to_list() == [15.5, 7.0, None]
+  result = model.evaluate(SUMMARIZECOLUMNS(
+      Invoices["InvoiceId"], Invoices["PatientVisits"], Invoices["Words"],
+      {"N": COUNTROWS(Invoices)},
+  ))
+dax: |
+  DEFINE
+      COLUMN Invoices[PatientVisits] = CALCULATE(SUM(Visits[Minutes]))
+      COLUMN Invoices[Words] = CALCULATE(COUNTROWS(Words))
+  EVALUATE
+      SUMMARIZECOLUMNS(Invoices[InvoiceId], Invoices[PatientVisits], Invoices[Words], "N", COUNTROWS(Invoices))
+expected:
+  ordered: false
+  columns:
+    Invoices[InvoiceId]: integer
+    Invoices[PatientVisits]: integer
+    Invoices[Words]: integer
+    '[N]': integer
+  rows:
+    - [100, 10, 2, 1]
+    - [101, 10, 2, 1]
+    - [102, 50, 2, 1]
+    - [103, null, 2, 1]

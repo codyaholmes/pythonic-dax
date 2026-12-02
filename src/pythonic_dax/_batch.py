@@ -25,6 +25,7 @@ never changes a result or an error.
 
 from __future__ import annotations
 
+import copy
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -34,6 +35,7 @@ import polars as pl
 
 from . import _scalar as sc
 from . import _vector
+from ._build import row_context_columns
 from ._evaluate import Context, Precomputed, _Lazy
 from ._vector import (
     COLUMN_AGGREGATIONS,
@@ -94,6 +96,7 @@ class _Grouping:
         self.group = group
         self.combos = combos
         self.base = ctx.filters.remove({id(c) for c in group})
+        self.env = ctx.env
 
 
 class _Contexts:
@@ -150,13 +153,26 @@ def batch_group_rows(
         if col.data_type is DaxType.DECIMAL and combos[f"{id(col)}"].is_nan().any():
             return None
     grouping = _Grouping(tables, group, combos, ctx)
+    batch = _Batch(ev)
+    if combos.width and combos.height > 1:
+        try:
+            pruned = batch.prune(grouping, [expr for _, expr in named])
+        except (_PerGroup, NoVector):
+            pruned = None
+        except Exception:
+            if STRICT:
+                raise
+            pruned = None
+        if pruned is not None:
+            combos = pruned
+            grouping = _Grouping(tables, group, combos, ctx)
+            batch = _Batch(ev)
     rows = combos.rows() if combos.width else [()]
 
     def make() -> list[Context]:
         return [ev.group_context(tables, group, combo, ctx) for combo in rows]
 
     groups = _Contexts(len(rows), make, grouping)
-    batch = _Batch(ev)
     try:
         batch.prefetch([expr for _, expr in named], groups)
         columns = [batch.values(expr, groups, {}) for _, expr in named]
@@ -196,6 +212,7 @@ class _Batch:
         self._key_cache: dict[tuple[int, int], Any] = {}
         self._prefetched: dict[tuple[int, int], list[Value]] = {}
         self._keep: list[Any] = []
+        self._groupings: dict[tuple[int, ...], _Contexts] = {}
 
     # --- expressions --------------------------------------------------------------
 
@@ -290,6 +307,9 @@ class _Batch:
         """CALCULATE: the formula engine works out each group's new filter context
         (cheap: filter arguments mostly touch small tables), then the expression is
         evaluated in all of them at once."""
+        kept = self._kept_grouping(filters, cs, env)
+        if kept is not None:
+            return self.values(expression, kept, env)
         bound = cs.bound(env)
 
         def make() -> list[Context]:
@@ -299,6 +319,86 @@ class _Batch:
         if not all(_one_way(self.ev, c) for c in new.contexts):
             raise _PerGroup
         return self.values(expression, new, env)
+
+    def prune(self, grouping: _Grouping, nodes: list[Any]) -> pl.DataFrame | None:
+        """The combinations that can have a non-BLANK result, or None to keep them all.
+
+        When every expression is BLANK as soon as the tables it aggregates have no
+        visible rows (aggregations, CALCULATE with fixed True/False filters, and sums
+        or products of these), and every group-by table filters each such table, a
+        combination whose groups have no rows in any of those tables is BLANK in every
+        expression, so SUMMARIZECOLUMNS leaves it out. Looking up the groups that
+        do have rows avoids evaluating, say, every invoice for one patient."""
+        tables: dict[int, Table] = {}
+        for node in nodes:
+            if not self._blank_when_empty(node, tables):
+                return None
+        if not tables:
+            return None
+        group_names = [f"{id(c)}" for c in grouping.group]
+        found: list[pl.DataFrame] = []
+        for table in tables.values():
+            _, _, gid, labels = self._group_keys(table, grouping)
+            if gid is None or set(labels.columns) != {"__gid", *group_names}:
+                return None  # some group-by table doesn't filter this table
+            hits = pl.DataFrame({"__gid": gid.unique()})
+            found.append(labels.join(hits, on="__gid", how="semi").select(group_names))
+        keep = pl.concat(found).unique()
+        return grouping.combos.join(
+            keep, on=group_names, how="semi", nulls_equal=True, maintain_order="left"
+        )
+
+    def _blank_when_empty(self, node: Any, tables: dict[int, Table]) -> bool:
+        if is_measure(node):
+            return node.expression is not None and self._blank_when_empty(node.expression, tables)
+        if isinstance(node, BinaryOp):
+            return node.op in ("+", "-", "*") and all(
+                self._blank_when_empty(n, tables) for n in (node.left, node.right)
+            )
+        if not isinstance(node, Call):
+            return False
+        if node.name == "CALCULATE":
+            filters = node.args[1:]
+            return all(self.ev.fixed_condition(f) for f in filters) and self._blank_when_empty(
+                node.args[0], tables
+            )
+        spec = self._spec(node)
+        if spec is None:
+            return False
+        tables[id(spec.table)] = spec.table
+        return True
+
+    def _kept_grouping(
+        self, filters: list[Any], cs: _Contexts, env: dict[int, list[Value]]
+    ) -> _Contexts | None:
+        """CALCULATE in the visual's groups with only True/False filters that give the
+        same filter in every context, on columns that aren't group-by columns: each
+        group's new context is the group's values plus the query's filters with the
+        CALCULATE filters applied, so the groups stay groups of a new grouping."""
+        grouping = cs.grouping
+        if grouping is None or env or not filters:
+            return None
+        ev = self.ev
+        if not all(ev.fixed_condition(f) for f in filters):
+            return None
+        group = {id(c) for c in grouping.group}
+        for f in filters:
+            for c in row_context_columns(f):
+                if id(c) in group or ev._clears_table(c):
+                    return None
+        base = ev.calculate_context(filters, Context(filters=grouping.base, env=grouping.env))
+        new = copy.copy(grouping)
+        new.base = base.filters
+        key = (id(grouping), *(id(f) for f in filters))
+        hit = self._groupings.get(key)
+        if hit is not None:
+            return hit
+        result = _Contexts(
+            cs.size, lambda: [ev.calculate_context(filters, c) for c in cs.contexts], new
+        )
+        self._groupings[key] = result
+        self._keep.append((filters, result))
+        return result
 
     # --- aggregations -------------------------------------------------------------
 

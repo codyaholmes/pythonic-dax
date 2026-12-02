@@ -192,14 +192,15 @@ def test_text_values_differing_by_case_are_refused() -> None:
         m.evaluate(SUMMARIZECOLUMNS(t["c"], {"Total": total}))
 
 
-def test_trailing_space_keys_are_refused() -> None:
+def test_trailing_space_keys_match_after_load() -> None:
+    """Power BI trims trailing spaces from loaded text, so "a " finds "a"."""
     m = pdax.Model()
     one = m.add_table("One", pl.DataFrame({"k": ["a", "b"]}))
     many = m.add_table("Many", pl.DataFrame({"k": ["a ", "b"], "x": [1, 2]}))
     m.add_relationship(many["k"], one["k"])
     total = m.add_measure("Total", SUM(many["x"]), table=many)
-    with pytest.raises(pdax.NotSupportedError, match="trailing spaces"):
-        m.evaluate(SUMMARIZECOLUMNS(one["k"], {"Total": total}))
+    result = m.evaluate(SUMMARIZECOLUMNS(one["k"], {"Total": total}))
+    assert sorted(result.rows()) == [("a", 1), ("b", 2)]
 
 
 def test_currency_rounding_ties_are_refused() -> None:

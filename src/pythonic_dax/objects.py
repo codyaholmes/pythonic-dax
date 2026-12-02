@@ -378,6 +378,12 @@ class Table(_Metadata, TableExpr):
             series.append(to_dax_series(raw[col_name], dax_type))
             if existing is None:
                 self._columns.add(col_name, Column(self, col_name, dax_type))
+        if not getattr(self.source, "calculated", False):  # loaded data
+            from .types import first_spellings, trim_trailing_spaces
+
+            series = [trim_trailing_spaces(x) for x in series]
+            if self.model.text_spellings == "first":
+                series = [first_spellings(x) for x in series]
         self._data = pl.DataFrame(series)
 
 

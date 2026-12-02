@@ -34,9 +34,28 @@ class Model:
     >>> Exams["VOID_FL"].set(description="A flag for voids.")
     """
 
-    def __init__(self, *, description: str | None = None, culture: str = "en-US") -> None:
+    def __init__(
+        self,
+        *,
+        description: str | None = None,
+        culture: str = "en-US",
+        text_spellings: str = "refuse",
+    ) -> None:
+        if text_spellings not in ("refuse", "first"):
+            raise ValueError('text_spellings must be "refuse" or "first"')
         self.description = description
         self.culture = culture
+        self.text_spellings = text_spellings
+        """How text values that differ only by case or trailing spaces are handled.
+
+        When Power BI loads a table it trims trailing spaces from text (always done
+        here too) and stores one spelling for values that differ only by case: the one
+        it loads first. ``"refuse"`` (the default) raises :class:`NotSupportedError`
+        where such values would show, since the load order decides the spelling.
+        ``"first"`` keeps the first spelling in each loaded column's row order for
+        every row, which matches Power BI when it loads the rows in the same order (one
+        partition, rows as the source returns them). Calculated columns and tables keep
+        the values they compute, as in Power BI."""
         self.annotations: dict[str, str] = {}
         self._tables: NameMap[Table] = NameMap("table")
         self._measures: NameMap[Measure] = NameMap("measure")
@@ -843,6 +862,7 @@ class Model:
 
 
 class _CalculatedTable(Source):
+    calculated = True  # its text is kept as computed (not trimmed like loaded data)
     """The source of a calculated table: its expression, evaluated on the model."""
 
     def __init__(self, model: Model, expression: Any, renames: dict[str, str]) -> None:

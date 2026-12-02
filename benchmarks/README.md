@@ -20,3 +20,24 @@ Results on a 4-core cloud machine (2026-11-21, Polars 2.1, Python 3.13):
 
 "Cold" runs each visual once on a fresh model; "warm" is the best of two runs, as when
 a report page reruns with the same model.
+
+## Calculated columns
+
+`calc_columns.py` times calculated columns at model load on made-up clinic-shaped data
+(patients, invoices, transaction lines, a keyword lookup table):
+
+```
+python benchmarks/calc_columns.py --patients 3000
+python benchmarks/calc_columns.py --patients 300 --only "Latest"
+```
+
+Results with 3,000 patients (9,000 invoices, 18,000 lines) on a 4-core cloud machine
+(2026-12-02):
+
+| Column shape | Before | After |
+|---|---|---|
+| `RELATED(Insurance[INS_PLAN])` on lines | 1.2 s | 0.08 s |
+| `COUNTROWS(RELATEDTABLE(Invoices))` on patients | ~7 s | 0.02 s |
+| 10 `CALCULATE(SELECTEDVALUE(...))` keyword variables + `CONTAINSSTRING` on 9,000 log rows | ~5 min (est.) | 0.7 s |
+| `SUMMARIZE(RELATEDTABLE(...))` + `CONCATENATEX` on invoices | ~2 min (est.) | 53 s (still row by row) |
+| Per-row `SUMMARIZECOLUMNS(Patients[...], Invoices[...], ...)` (300 patients) | didn't finish | ~16 s (still row by row) |
