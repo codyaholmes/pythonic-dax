@@ -1,7 +1,7 @@
 """Error types.
 
 The guiding rule of this library is to behave exactly like DAX in Power BI. When the
-engine meets something it cannot yet do the Power BI way, it raises
+engine meets something it can't do the Power BI way, it raises
 :class:`NotSupportedError` instead of guessing.
 """
 
@@ -21,16 +21,17 @@ class ModelError(ValueError):
 
 
 class NotSupportedError(NotImplementedError):
-    """A DAX feature this library does not reproduce yet.
+    """A DAX feature this library doesn't reproduce.
 
-    Raised instead of returning an answer that might differ from Power BI.
+    Raised instead of returning an answer that might differ from Power BI. See
+    ``docs/scope.md`` for what is left out on purpose.
     """
 
     def __init__(self, feature: str, phase: int | None = None) -> None:
         self.feature = feature
         self.phase = phase
-        where = " (planned for a later phase)" if phase is None else f" (planned for Phase {phase})"
-        super().__init__(f"{feature} is not supported yet{where}.")
+        where = "" if phase is None else f" (planned for Phase {phase})"
+        super().__init__(f"{feature} is not supported{where}.")
 
 
 class CalculationError(DaxError):

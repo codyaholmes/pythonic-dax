@@ -128,7 +128,7 @@ def _number(value: Value, op: str) -> int | float | Decimal | dt.datetime:
     if isinstance(value, int | float | Decimal | dt.datetime):
         return value
     if isinstance(value, str):
-        raise NotSupportedError(f"converting text to a number for the {op} operator", phase=6)
+        raise NotSupportedError(f"converting text to a number for the {op} operator")
     raise TypeError(f"not a DAX value: {value!r}")
 
 

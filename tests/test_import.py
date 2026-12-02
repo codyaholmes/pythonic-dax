@@ -364,3 +364,16 @@ def test_left_out_columns_drop_what_needs_them() -> None:
     plain = build(spec(), data(), calculated_columns=False)
     assert len(model.relationships) == len(plain.relationships)
     assert any("left out the relationship" in n and "Key2" in n for n in model.import_notes)
+
+
+def test_data_function_is_not_called_for_a_measures_table() -> None:
+    frames = {"Sales": sales(), "Product": product()}
+    asked: list[str] = []
+
+    def data(name: str) -> pl.DataFrame:
+        asked.append(name)
+        return frames[name]  # a KeyError for any other table
+
+    model = pdax.from_tmdl(TMDL, data=data, skip_tables=["Dates"])
+    assert "_Measures" not in asked
+    assert len(model.table("_Measures")) == 0

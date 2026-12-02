@@ -11,7 +11,6 @@ import re
 
 import pytest
 
-import pythonic_dax as pdax
 from golden.harness import (
     Case,
     add_case_tables,
@@ -33,8 +32,6 @@ def test_golden_dax_text(case: Case) -> None:
     error = case.expected.error
     try:
         result = _parser.evaluate_query(model, case.dax or "")
-    except pdax.NotSupportedError as exc:
-        pytest.xfail(str(exc))
     except Exception as exc:
         if error is None:
             raise
@@ -56,9 +53,5 @@ def test_golden_dax_round_trip(case: Case) -> None:
     query = _parser.split_query(case.dax or "")
     if query.order_by or case.expected.error:
         pytest.skip("not a plain query")
-    try:
-        builder = _parser._QueryBuilder(model, query)
-        node = builder.build()
-    except pdax.NotSupportedError as exc:
-        pytest.xfail(str(exc))
+    node = _parser._QueryBuilder(model, query).build()
     assert normalize_dax(model.to_dax_query(node)) == normalize_dax(case.dax or "")
