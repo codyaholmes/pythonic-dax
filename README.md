@@ -32,6 +32,8 @@ model.evaluate(SUMMARIZECOLUMNS(Product["Color"], {"Total": total, "Share": shar
 * [Visual calculations](docs/visual-calculations.md): running sums, moving averages,
   previous and next values and percent of parent on a query's result grid, with Power
   BI's levels, sort, reset and BLANK rules.
+* [What's left out](docs/scope.md): Power BI features that are out of scope or set aside,
+  and known limits.
 
 ## Status
 

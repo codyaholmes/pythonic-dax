@@ -96,8 +96,12 @@ def test_unverified_behavior_is_refused(model: pdax.Model, build: Any) -> None:
 
 def test_firstnonblank_refuses_case_variants_and_row_context(model: pdax.Model) -> None:
     sales = model.table("Sales")
+    first = model.evaluate(FIRSTNONBLANK(sales["Name"], SUM(sales["Amount"])))
+    assert first.to_series().to_list() == ["a"]  # "A" is stored as "a", the first loaded
+    strict = pdax.Model(text_spellings="refuse")
+    t = strict.add_table("T", pl.DataFrame({"Name": ["a", "A"], "Amount": [1, 2]}))
     with pytest.raises(pdax.NotSupportedError, match="differ only by case"):
-        model.evaluate(FIRSTNONBLANK(sales["Name"], SUM(sales["Amount"])))
+        strict.evaluate(FIRSTNONBLANK(t["Name"], SUM(t["Amount"])))
     with pytest.raises(pdax.NotSupportedError, match="row context"):
         value(model, SUMX(sales, pdax.COUNTROWS(FIRSTNONBLANK(sales["Id"], 1))))
 

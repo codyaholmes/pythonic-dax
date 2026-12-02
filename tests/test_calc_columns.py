@@ -250,10 +250,17 @@ def test_text_spellings_first_applies_to_tables_and_columns() -> None:
     assert people.data["Name"].to_list() == ["Ann", "Ann", "bob", "bob"]
 
 
-def test_calculated_case_variants_need_a_known_row_order() -> None:
-    """Without text_spellings="first", the load order (and so the spelling Power BI
-    keeps) isn't known, so a calculated column's case variants stay refused."""
+def test_calculated_case_variants_keep_the_first_spelling() -> None:
     model = pdax.Model()
+    t = model.add_table("T", pl.DataFrame({"Id": [1, 2]}))
+    model.add_column(t, "Pick", pdax.IF(t["Id"] < 2, "x", "X"))
+    assert t.data["Pick"].to_list() == ["x", "x"]
+
+
+def test_calculated_case_variants_are_refused_in_strict_mode() -> None:
+    """With text_spellings="refuse", the load order (and so the spelling Power BI
+    keeps) isn't trusted, so a calculated column's case variants stay refused."""
+    model = pdax.Model(text_spellings="refuse")
     t = model.add_table("T", pl.DataFrame({"Id": [1, 2]}))
     pick = model.add_column(t, "Pick", pdax.IF(t["Id"] < 2, "x", "X"))
     assert t.data["Pick"].to_list() == ["x", "X"]

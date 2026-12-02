@@ -39,28 +39,27 @@ class Model:
         *,
         description: str | None = None,
         culture: str = "en-US",
-        text_spellings: str = "refuse",
+        text_spellings: str = "first",
     ) -> None:
         if text_spellings not in ("refuse", "first"):
             raise ValueError('text_spellings must be "refuse" or "first"')
         self.description = description
         self.culture = culture
         self.text_spellings = text_spellings
-        """How text values that differ only by case or trailing spaces are handled.
+        """How loaded text values that differ only by case are handled.
 
         When Power BI loads a table it trims trailing spaces from text (always done
         here too) and stores one spelling for values that differ only by case: the one
-        it loads first. ``"refuse"`` (the default) raises :class:`NotSupportedError`
-        where such values would show, since the load order decides the spelling.
-        ``"first"`` keeps the first spelling in each loaded column's row order for
-        every row, which matches Power BI when it loads the rows in the same order (one
-        partition, rows as the source returns them).
+        it loads first. ``"first"`` (the default) keeps the first spelling in each
+        loaded column's row order for every row, which matches Power BI when it loads
+        the rows in the same order (one partition, rows as the source returns them).
+        ``"refuse"`` is a strict mode for sources whose row order can differ from
+        Power BI's: it raises :class:`NotSupportedError` where such values would show.
 
-        Calculated columns and tables keep their trailing spaces, but Power BI also
-        stores one spelling for their text that differs only by case: the first in row
-        order. That is done where the row order is known: on a loaded table with
-        ``"first"``, and on a calculated table built by DATATABLE. Elsewhere such text
-        is refused where it would show."""
+        Every table the engine builds (a calculated table, a table inside a measure,
+        a query result) and every calculated column also stores one spelling per
+        case-insensitive value: the first in its row order. Trailing spaces are kept
+        there, so "q " and "Q" stay apart."""
         self.annotations: dict[str, str] = {}
         self._tables: NameMap[Table] = NameMap("table")
         self._measures: NameMap[Measure] = NameMap("measure")

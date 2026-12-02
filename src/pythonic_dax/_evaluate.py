@@ -323,6 +323,15 @@ class Frame:
     rows: list[list[Value]]
     filterable: bool = True
 
+    def __post_init__(self) -> None:
+        # Power BI stores every table it builds (a calculated table, a table inside a
+        # measure, a query result) with one spelling per text value that differs only
+        # by case: the first in the table's row order. Each column is done on its own,
+        # and trailing spaces are kept, so "q " and "Q" stay apart.
+        for i, col in enumerate(self.columns):
+            if col.dax_type is DaxType.STRING or not isinstance(col.dax_type, DaxType):
+                self.rows = _fold_case(self.rows, i)
+
     def find(self, column: Column) -> int | None:
         """The position of the column with this lineage, if the table has one."""
         for i, c in enumerate(self.columns):
@@ -352,6 +361,25 @@ class Frame:
             values = [convert(v, dax_type) for v in values]
             series.append(pl.Series(col.name, values, dtype=dax_type.polars_dtype))
         return pl.DataFrame(series)
+
+
+def _fold_case(rows: list[list[Value]], i: int) -> list[list[Value]]:
+    """Give every text value in column ``i`` the first spelling in row order of the
+    values equal to it ignoring case. Changes go to copies, since rows can be shared
+    with the table this one was built from."""
+    texts = {row[i] for row in rows if isinstance(row[i], str)}
+    if len(texts) < 2 or len({t.lower() for t in texts}) == len(texts):
+        return rows
+    rows = list(rows)
+    first: dict[str, str] = {}
+    for k, row in enumerate(rows):
+        v = row[i]
+        if isinstance(v, str):
+            kept = first.setdefault(v.lower(), v)
+            if kept != v:
+                rows[k] = row = list(row)
+                row[i] = kept
+    return rows
 
 
 def _type_of(values: list[Value]) -> DaxType:

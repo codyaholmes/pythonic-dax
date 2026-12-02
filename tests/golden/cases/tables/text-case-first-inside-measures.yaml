@@ -1,0 +1,50 @@
+id: text-case-first-inside-measures
+description: >
+  Tables built inside an expression store one spelling too, so later steps see only
+  that spelling: DISTINCT finds one value, CONCATENATEX repeats it, and EXACT can't
+  find the other spelling. Text that is never stored in a table column (an expression
+  CONCATENATEX or FILTER computes per row, or plain concatenation) keeps its case.
+source: powerbi
+reference: Power BI Desktop, query tool, no model tables needed (run in Test Landing)
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    D:
+      columns: {Id: integer}
+      rows:
+        - [1]
+python: |
+  result = model.evaluate(model.parse_dax('''
+      VAR U = UNION(ROW("t", "B"), ROW("t", "b"))
+      VAR G = ADDCOLUMNS(GENERATESERIES(1, 3), "t", IF([Value] = 1, "Q", "q"))
+      RETURN ROW(
+          "Distinct", COUNTROWS(DISTINCT(U)),
+          "Concat", CONCATENATEX(U, [t], ",", [t], ASC),
+          "Exact", COUNTROWS(FILTER(U, EXACT([t], "b"))),
+          "Concat2", CONCATENATEX(G, [t], ",", [Value], ASC),
+          "Max2", MAXX(G, [t]),
+          "Exact2", COUNTROWS(FILTER(G, EXACT([t], "q"))),
+          "ConcatExpr", CONCATENATEX(GENERATESERIES(1, 3), IF([Value] = 2, "Q", "q"), ",", [Value], ASC),
+          "ExactExpr", COUNTROWS(FILTER(GENERATESERIES(1, 3), EXACT(IF([Value] = 1, "Q", "q"), "q"))),
+          "Joined", "B" & "b",
+          "Pair", CONCATENATEX({"ab", "aB", "Ab"}, [Value], ",", [Value], ASC)
+      )
+  '''))
+dax: |
+  EVALUATE
+      VAR U = UNION(ROW("t", "B"), ROW("t", "b")) VAR G = ADDCOLUMNS(GENERATESERIES(1, 3), "t", IF([Value] = 1, "Q", "q")) RETURN ROW("Distinct", COUNTROWS(DISTINCT(U)), "Concat", CONCATENATEX(U, [t], ",", [t], ASC), "Exact", COUNTROWS(FILTER(U, EXACT([t], "b"))), "Concat2", CONCATENATEX(G, [t], ",", [Value], ASC), "Max2", MAXX(G, [t]), "Exact2", COUNTROWS(FILTER(G, EXACT([t], "q"))), "ConcatExpr", CONCATENATEX(GENERATESERIES(1, 3), IF([Value] = 2, "Q", "q"), ",", [Value], ASC), "ExactExpr", COUNTROWS(FILTER(GENERATESERIES(1, 3), EXACT(IF([Value] = 1, "Q", "q"), "q"))), "Joined", "B" & "b", "Pair", CONCATENATEX({"ab", "aB", "Ab"}, [Value], ",", [Value], ASC))
+expected:
+  ordered: false
+  columns:
+    '[Distinct]': integer
+    '[Concat]': string
+    '[Exact]': integer
+    '[Concat2]': string
+    '[Max2]': string
+    '[Exact2]': integer
+    '[ConcatExpr]': string
+    '[ExactExpr]': integer
+    '[Joined]': string
+    '[Pair]': string
+  rows:
+    - [1, "B,B", null, "Q,Q,Q", Q, null, "q,Q,q", 2, Bb, "ab,ab,ab"]

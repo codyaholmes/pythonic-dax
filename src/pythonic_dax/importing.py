@@ -78,7 +78,7 @@ def from_tmdl(
     overrides: Mapping[str, Any] | None = None,
     measures: bool | Sequence[str] = True,
     calculated_columns: bool = True,
-    text_spellings: str = "refuse",
+    text_spellings: str = "first",
 ) -> Model:
     """Build a model from a TMDL folder (a ``.SemanticModel`` folder or its ``definition``).
 
@@ -110,7 +110,7 @@ def from_bim(
     overrides: Mapping[str, Any] | None = None,
     measures: bool | Sequence[str] = True,
     calculated_columns: bool = True,
-    text_spellings: str = "refuse",
+    text_spellings: str = "first",
 ) -> Model:
     """Build a model from a ``model.bim`` file (the JSON model of Analysis Services and
     older Power BI projects). The options are the same as :func:`from_tmdl`."""
@@ -131,7 +131,7 @@ def build(
     overrides: Mapping[str, Any] | None = None,
     measures: bool | Sequence[str] = True,
     calculated_columns: bool = True,
-    text_spellings: str = "refuse",
+    text_spellings: str = "first",
 ) -> Model:
     """Build a model from a ``model.bim`` style dictionary."""
     spec = raw.get("model", raw)
@@ -153,7 +153,7 @@ class _Importer:
         overrides: Mapping[str, Any],
         measures: bool | Sequence[str] = True,
         calculated_columns: bool = True,
-        text_spellings: str = "refuse",
+        text_spellings: str = "first",
     ) -> None:
         self.spec = spec
         if isinstance(measures, str):
