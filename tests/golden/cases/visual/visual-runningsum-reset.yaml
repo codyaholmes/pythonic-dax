@@ -1,0 +1,83 @@
+# Power BI query:
+#   DEFINE
+#     TABLE '__V' = SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(VcData[Region], "T1", VcData[Year], "T2", VcData[Mon], "T3"), "Amt", SUM(VcData[Amt]), "Qty", SUM(VcData[Qty]))
+#       WITH VISUAL SHAPE
+#         AXIS rows
+#           GROUP [Region] TOTAL [T1]
+#           GROUP [Year] TOTAL [T2]
+#           GROUP [Mon] TOTAL [T3]
+#           ORDER BY [Region] ASC, [Year] ASC, [Mon] ASC
+#         DENSIFY "IsDensifiedRow"
+#     COLUMN '__V'[RS] = RUNNINGSUM([Amt])
+#     COLUMN '__V'[RSH] = RUNNINGSUM([Amt], HIGHESTPARENT)
+#     COLUMN '__V'[RSL] = RUNNINGSUM([Amt], LOWESTPARENT)
+#     COLUMN '__V'[RS2] = RUNNINGSUM([Amt], 2)
+#     COLUMN '__V'[RSm2] = RUNNINGSUM([Amt], -2)
+#     COLUMN '__V'[RSQ] = RUNNINGSUM([Qty], ROWS, DEFAULT, NONE)
+#   EVALUATE '__V'
+id: visual-runningsum-reset
+description: 'RUNNINGSUM runs along each level of the rows axis on its own: detail rows, Year subtotals,
+  Region subtotals and the grand total never mix. Reset NONE runs across parents; a positive reset N restarts
+  for each value of the first N columns (HIGHESTPARENT is 1); a negative one restarts for each parent
+  -N levels up (LOWESTPARENT is -1). BLANK values are skipped. BLANK Region sorts first.'
+source: powerbi
+reference: 'Power BI Desktop, DAX query view: a WITH VISUAL SHAPE query (as Performance Analyzer shows
+  for a visual with visual calculations) on made-up table VcData in Test Landing'
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    VcData:
+      columns: {Region: string, Year: integer, Mon: integer, Amt: decimal, Qty: integer}
+      rows:
+      - [East, 2023, 1, 10.0, 1]
+      - [East, 2023, 2, 20.0, null]
+      - [East, 2023, 3, null, 3]
+      - [East, 2024, 1, 30.0, 2]
+      - [West, 2023, 1, 5.0, 1]
+      - [West, 2023, 3, 15.0, 2]
+      - [West, 2024, 2, 25.0, null]
+      - [West, 2024, 3, -5.0, 1]
+      - [null, 2024, 1, 7.0, 1]
+      - [North, 2024, 2, 40.0, 4]
+python: |
+  grid = model.evaluate(SUMMARIZECOLUMNS(
+      ROLLUPADDISSUBTOTAL(VcData["Region"], "T1", VcData["Year"], "T2", VcData["Mon"], "T3"),
+      {"Amt": SUM(VcData["Amt"]), "Qty": SUM(VcData["Qty"])},
+  ))
+  rows = [(VcData["Region"], "T1"), (VcData["Year"], "T2"), (VcData["Mon"], "T3")]
+  out = visual_calc(grid, {
+      "RS": "RUNNINGSUM([Amt])",
+      "RSH": "RUNNINGSUM([Amt], HIGHESTPARENT)",
+      "RSL": lambda v: RUNNINGSUM(v["Amt"], LOWESTPARENT),
+      "RS2": "RUNNINGSUM([Amt], 2)",
+      "RSm2": lambda v: RUNNINGSUM(v.Amt, -2),
+      "RSQ": "RUNNINGSUM([Qty], ROWS, DEFAULT, NONE)",
+  }, rows=rows)
+  result = out
+expected:
+  ordered: false
+  columns: {'VcData[Region]': string, 'VcData[Year]': integer, 'VcData[Mon]': integer, '[T1]': boolean,
+    '[T2]': boolean, '[T3]': boolean, '[Amt]': decimal, '[Qty]': integer, '[RS]': decimal, '[RSH]': decimal,
+    '[RSL]': decimal, '[RS2]': decimal, '[RSm2]': decimal, '[RSQ]': integer}
+  rows:
+  - [null, null, null, true, true, true, 147.0, 15, 147.0, 147.0, 147.0, 147.0, 147.0, 15]
+  - [East, null, null, false, true, true, 60.0, 6, 67.0, 60.0, 67.0, 60.0, 67.0, 7]
+  - [West, null, null, false, true, true, 40.0, 4, 147.0, 40.0, 147.0, 40.0, 147.0, 15]
+  - [null, null, null, false, true, true, 7.0, 1, 7.0, 7.0, 7.0, 7.0, 7.0, 1]
+  - [North, null, null, false, true, true, 40.0, 4, 107.0, 40.0, 107.0, 40.0, 107.0, 11]
+  - [East, 2023, null, false, false, true, 30.0, 4, 37.0, 30.0, 30.0, 30.0, 37.0, 5]
+  - [West, 2023, null, false, false, true, 20.0, 3, 127.0, 20.0, 20.0, 20.0, 127.0, 14]
+  - [null, 2024, null, false, false, true, 7.0, 1, 7.0, 7.0, 7.0, 7.0, 7.0, 1]
+  - [East, 2024, null, false, false, true, 30.0, 2, 67.0, 60.0, 60.0, 30.0, 67.0, 7]
+  - [West, 2024, null, false, false, true, 20.0, 1, 147.0, 40.0, 40.0, 20.0, 147.0, 15]
+  - [North, 2024, null, false, false, true, 40.0, 4, 107.0, 40.0, 40.0, 40.0, 107.0, 11]
+  - [East, 2023, 1, false, false, false, 10.0, 1, 17.0, 10.0, 10.0, 10.0, 10.0, 2]
+  - [West, 2023, 1, false, false, false, 5.0, 1, 112.0, 5.0, 5.0, 5.0, 5.0, 12]
+  - [null, 2024, 1, false, false, false, 7.0, 1, 7.0, 7.0, 7.0, 7.0, 7.0, 1]
+  - [East, 2024, 1, false, false, false, 30.0, 2, 67.0, 60.0, 30.0, 30.0, 60.0, 7]
+  - [East, 2023, 2, false, false, false, 20.0, null, 37.0, 30.0, 30.0, 30.0, 30.0, 2]
+  - [West, 2024, 2, false, false, false, 25.0, null, 152.0, 45.0, 25.0, 25.0, 45.0, 14]
+  - [North, 2024, 2, false, false, false, 40.0, 4, 107.0, 40.0, 40.0, 40.0, 40.0, 11]
+  - [West, 2023, 3, false, false, false, 15.0, 2, 127.0, 20.0, 20.0, 20.0, 20.0, 14]
+  - [West, 2024, 3, false, false, false, -5.0, 1, 147.0, 40.0, 20.0, 20.0, 40.0, 15]
+  - [East, 2023, 3, false, false, false, null, 3, 37.0, 30.0, 30.0, 30.0, 30.0, 5]

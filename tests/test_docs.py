@@ -65,3 +65,8 @@ def test_streamlit_guide(workdir: Path) -> None:
     app.multiselect(key="regions").select("West").run()
     assert not app.exception, app.exception
     assert app.session_state["visits"] == 2
+
+
+def test_visual_calculations(workdir: Path) -> None:
+    script = "\n".join(blocks("visual-calculations.md"))
+    exec(compile(script, "visual-calculations.md", "exec"), {})

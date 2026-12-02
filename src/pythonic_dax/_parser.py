@@ -744,7 +744,7 @@ def _function(name: str) -> Any:
     if name not in pythonic_dax.__all__:
         return None
     fn = getattr(pythonic_dax, name)
-    return fn if callable(fn) and not isinstance(fn, Keyword) else None
+    return fn if callable(fn) else None  # FIRST and LAST are callable keywords
 
 
 def parse(

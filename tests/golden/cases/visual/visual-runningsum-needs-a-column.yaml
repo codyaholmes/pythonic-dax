@@ -1,0 +1,30 @@
+# Power BI query:
+#   ... COLUMN '__V'[RS] = RUNNINGSUM([Amt] * 2)
+id: visual-runningsum-needs-a-column
+description: RUNNINGSUM (like MOVINGAVERAGE, PREVIOUS, NEXT, FIRST and LAST) takes a column of the visual,
+  not an expression.
+source: powerbi
+reference: 'Power BI Desktop, DAX query view: a WITH VISUAL SHAPE query (as Performance Analyzer shows
+  for a visual with visual calculations) on made-up table VcData in Test Landing'
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    VcData:
+      columns: {Region: string, Year: integer, Mon: integer, Amt: decimal, Qty: integer}
+      rows:
+      - [East, 2023, 1, 10.0, 1]
+      - [East, 2023, 2, 20.0, null]
+      - [East, 2023, 3, null, 3]
+      - [East, 2024, 1, 30.0, 2]
+      - [West, 2023, 1, 5.0, 1]
+      - [West, 2023, 3, 15.0, 2]
+      - [West, 2024, 2, 25.0, null]
+      - [West, 2024, 3, -5.0, 1]
+      - [null, 2024, 1, 7.0, 1]
+      - [North, 2024, 2, 40.0, 4]
+python: |
+  grid = model.evaluate(SUMMARIZECOLUMNS(VcData["Region"], {"Amt": SUM(VcData["Amt"])}))
+  result = visual_calc(grid, {"RS": "RUNNINGSUM([Amt] * 2)"}, rows=[VcData["Region"]])
+expected:
+  error: {type: DaxError, message_matches: Function RUNNINGSUM expects a column reference as argument
+      number 1}
