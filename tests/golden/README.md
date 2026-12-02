@@ -112,9 +112,9 @@ model:
 - **Comparing results:** results must match column names, dtypes and values. Doubles
   are compared within 1e-12, and everything else must match exactly. BLANK only
   equals BLANK, never 0 or `""`.
-- **Unbuilt features:** a case that hits an unbuilt feature (`NotSupportedError`) is
-  reported as xfail. When the feature lands, the case starts passing without being
-  edited.
+- **Refusals:** a case that raises `NotSupportedError` fails, unless the case pins down
+  that refusal with `expected.error` (type and `message_matches`). A golden case
+  therefore can't quietly turn into a refusal.
 - **Where answers come from:** `documented` cases take their answers from Microsoft
   Learn, dax.guide or SQLBI. `powerbi` cases were run in Power BI Desktop, and record
   the version. We prefer `powerbi`, so once a documented case has been run in Desktop,

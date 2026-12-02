@@ -1,8 +1,8 @@
 """Run every golden case against the engine.
 
-A case whose feature is not built yet raises ``NotSupportedError`` and is reported as
-an expected failure (xfail), so CI stays green while the gap stays visible. Any other
-mismatch with Power BI is a real failure.
+Every case must match: a wrong result, an unexpected error and an unexpected
+``NotSupportedError`` all fail. A case that pins down a refusal names the error in
+``expected.error``, and the error's type and message are checked.
 """
 
 from __future__ import annotations
@@ -34,8 +34,6 @@ def test_golden(case: Case, engine: str) -> None:
     error = case.expected.error
     try:
         result = run_case(case)
-    except pdax.NotSupportedError as exc:
-        pytest.xfail(str(exc))
     except Exception as exc:
         if error is None:
             raise

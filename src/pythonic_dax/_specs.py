@@ -110,7 +110,6 @@ INT_, D_, B, S_, DT, C_ = (
 
 INTERVALS = "DAY|MONTH|QUARTER|YEAR"
 DATEDIFF_INTERVALS = "SECOND|MINUTE|HOUR|DAY|WEEK|MONTH|QUARTER|YEAR"
-ORDER = "ASC|DESC"
 BLANKS = "DEFAULT|FIRST|LAST"
 
 # name: (signature, returns, type rule, summary[, numeric_column])
@@ -636,64 +635,4 @@ SPECS: dict[str, Spec] = {
         numeric_column=len(entry) > 4 and bool(entry[4]),
     )
     for name, entry in _TABLE.items()
-}
-
-# Hand-written in _special.py, with their DAX signatures for documentation.
-SPECIAL_SIGNATURES: dict[str, tuple[str, str]] = {
-    "MIN": ("MIN(<column>) or MIN(<value1>, <value2>)", "The smallest value."),
-    "MAX": ("MAX(<column>) or MAX(<value1>, <value2>)", "The largest value."),
-    "SWITCH": (
-        "SWITCH(<expression>, <value>, <result>[, <value>, <result>]...[, <else>])",
-        "The result for the first value that matches the expression.",
-    ),
-    "ADDCOLUMNS": (
-        "ADDCOLUMNS(<table>, <name>, <expression>[, <name>, <expression>]...)",
-        "Adds calculated columns to a table.",
-    ),
-    "SELECTCOLUMNS": (
-        "SELECTCOLUMNS(<table>, [<name>], <expression>[, [<name>], <expression>]...)",
-        "Picks and calculates the columns of a new table.",
-    ),
-    "ROW": (
-        "ROW(<name>, <expression>[, <name>, <expression>]...)",
-        "A one-row table with the given columns.",
-    ),
-    "SUMMARIZE": (
-        "SUMMARIZE(<table>, <groupBy_column>[, <groupBy_column>]...[, <name>, <expression>]...)",
-        "Groups a table by columns.",
-    ),
-    "SUMMARIZECOLUMNS": (
-        "SUMMARIZECOLUMNS(<groupBy_column>...[, <filter_table>]...[, <name>, <expression>]...)",
-        "Groups by columns and adds measures, removing rows where every measure is BLANK.",
-    ),
-    "GROUPBY": (
-        "GROUPBY(<table>, <groupBy_column>...[, <name>, <expression>]...)",
-        "Groups a table, with CURRENTGROUP() in the expressions.",
-    ),
-    "TOPN": (
-        "TOPN(<n_value>, <table>[, <orderBy_expression>[, <order>]]...)",
-        "The top N rows of a table.",
-    ),
-    "CONCATENATEX": (
-        "CONCATENATEX(<table>, <expression>[, <delimiter>[, <orderBy_expression>[, <order>]]...])",
-        "Joins an expression's values over a table into text.",
-    ),
-    "LOOKUPVALUE": (
-        "LOOKUPVALUE(<result_column>, <search_column>, <search_value>[, ...][, <alternate>])",
-        "The value of a column in the row matching the search values.",
-    ),
-    "CONTAINS": (
-        "CONTAINS(<table>, <column>, <value>[, <column>, <value>]...)",
-        "TRUE when a row has all the column values.",
-    ),
-    "DATATABLE": (
-        "DATATABLE(<name>, <type>[, <name>, <type>]..., {{<value>, ...}, ...})",
-        "A table written out with its column types and rows.",
-    ),
-    "ORDERBY": (
-        "ORDERBY(<expression>[, <order>[, <expression>[, <order>]]...])",
-        "The sort order of a window function.",
-    ),
-    "IN": ("<value> IN <table>", "TRUE when the value is in the table. Same as x.IN(...)."),
-    "VAR": ("VAR <name> = <expression> ... RETURN <expression>", "Defines variables."),
 }

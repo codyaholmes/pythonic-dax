@@ -195,7 +195,7 @@ def table(
         visual.text,
         column_config=config,
         hide_index=True,
-        use_container_width=True,
+        width="stretch",
         height=height or min(35 * (visual.text.height + 1) + 3, 800),
         **options,
     )
@@ -337,7 +337,7 @@ def _chart(
             values = [by_label[p["category"]] for p in points if p.get("category") in by_label]
             _remember(key, category, values)
 
-        st.altair_chart(chart, use_container_width=True, key=key, on_select=callback)
+        st.altair_chart(chart, width="stretch", key=key, on_select=callback)
     else:
-        st.altair_chart(chart, use_container_width=True)
+        st.altair_chart(chart, width="stretch")
     return visual

@@ -180,7 +180,7 @@ class _Parser:
     def statement(self, line: _Line, parent: Node | None) -> Node | None:
         text = line.text
         if parent is not None and parent.type in _PROPERTY_ONLY:
-            return self.object(line, parent_type=parent.type)
+            return self.object(line)
         m = _DECL.match(text)
         keyword = m.group("type") if m else ""
         if m and keyword in _OBJECT_TYPES and not _is_property(text, keyword):
@@ -202,7 +202,7 @@ class _Parser:
         parent.properties[key] = value
         return None
 
-    def object(self, line: _Line, parent_type: str | None = None) -> Node:
+    def object(self, line: _Line) -> Node:
         m = _DECL.match(line.text)
         if m is None:
             raise self.error(line, f"can't read {line.text!r}")

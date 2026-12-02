@@ -336,7 +336,14 @@ class _Importer:
                 )
             sources = {t["name"]: given[t["name"]] for t in data_tables}
         elif callable(self.data):
-            sources = {t["name"]: self.data(t["name"]) for t in data_tables}
+            # A table with no data columns, such as a measures table, needs no data, as
+            # with a dict.
+            sources = {
+                t["name"]: self.data(t["name"])
+                if any(map(_is_data_column, t.get("columns", [])))
+                else None
+                for t in data_tables
+            }
         else:
             raise TypeError("data must be a dict of table name to source, or a function")
 

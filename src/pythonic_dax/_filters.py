@@ -324,13 +324,6 @@ class Storage:
                 mask = m if mask is None else mask & m
         return mask
 
-    def blank_row_visible(self, table: Table, filters: FilterContext) -> bool:
-        index = self.blank_index(table)
-        if index is None:
-            return False
-        mask = self.visible(table, filters)
-        return mask is None or bool(mask[index])
-
     def _visible_from(
         self,
         table: Table,

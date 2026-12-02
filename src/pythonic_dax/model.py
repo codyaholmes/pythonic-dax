@@ -975,8 +975,8 @@ def _check_keys(rel: Relationship) -> None:
     if to_dupes:
         raise ModelError(
             f"{rel.to_column.ref} has duplicate values, so it can't be the one side of a "
-            "relationship. Both columns have duplicates: many-to-many relationships are "
-            "not supported yet"
+            "relationship. Both columns have duplicates, and many-to-many relationships are "
+            "not supported (see docs/scope.md)"
             if duplicate_count(rel.from_column)
             else f"{rel.to_column.ref} has duplicate values, so it can't be the one side of a "
             "relationship"
