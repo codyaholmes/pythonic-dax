@@ -2024,7 +2024,7 @@ EVALUATED = (
 
 
 def _register() -> None:
-    from . import _library, _statistics, _time, _window
+    from . import _library, _statistics, _time, _visual, _window
     from ._iterators import SCALAR
     from ._tables import TABLES
 
@@ -2039,6 +2039,7 @@ def _register() -> None:
     _TABLE_FUNCTIONS.update(_time.TABLES)
     _SCALAR_FUNCTIONS.update(_statistics.SCALAR)
     LIBRARY_TYPES.update(_statistics.TYPES)
+    _SCALAR_FUNCTIONS.update(_visual.SCALAR)
 
 
 _register()

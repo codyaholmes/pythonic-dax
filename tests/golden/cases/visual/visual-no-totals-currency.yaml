@@ -1,0 +1,68 @@
+# Power BI query:
+#   DEFINE
+#     TABLE '__V' = SUMMARIZECOLUMNS(VcData[Region], VcData[Year], "Amt", CURRENCY(SUM(VcData[Amt]) / 8), "Qty", SUM(VcData[Qty]))
+#       WITH VISUAL SHAPE
+#         AXIS rows
+#           GROUP [Region]
+#           GROUP [Year]
+#           ORDER BY [Region] ASC, [Year] DESC
+#         DENSIFY "IsDensifiedRow"
+#     COLUMN '__V'[RS] = RUNNINGSUM([Amt])
+#     COLUMN '__V'[RSL] = RUNNINGSUM([Amt], ROWS, LAST, HIGHESTPARENT)
+#     COLUMN '__V'[MA] = MOVINGAVERAGE([Amt], 2)
+#     COLUMN '__V'[P] = PREVIOUS([Amt])
+#     COLUMN '__V'[C] = COLLAPSE([Amt], ROWS)
+#     COLUMN '__V'[CA] = COLLAPSEALL([Qty], ROWS)
+#     COLUMN '__V'[F] = FIRST([Region])
+#     COLUMN '__V'[L] = LAST([Region], ROWS, FIRST)
+#   EVALUATE '__V'
+id: visual-no-totals-currency
+description: A grid without subtotal rows has one level, so COLLAPSE and COLLAPSEALL give the row's own
+  value. Fixed Decimal Number values stay Fixed Decimal (running sum, moving average, previous). The sort
+  can mix directions ([Year] DESC). FIRST and LAST work on text; BLANK text sorts first.
+source: powerbi
+reference: 'Power BI Desktop, DAX query view: a WITH VISUAL SHAPE query (as Performance Analyzer shows
+  for a visual with visual calculations) on made-up table VcData in Test Landing'
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    VcData:
+      columns: {Region: string, Year: integer, Mon: integer, Amt: decimal, Qty: integer}
+      rows:
+      - [East, 2023, 1, 10.0, 1]
+      - [East, 2023, 2, 20.0, null]
+      - [East, 2023, 3, null, 3]
+      - [East, 2024, 1, 30.0, 2]
+      - [West, 2023, 1, 5.0, 1]
+      - [West, 2023, 3, 15.0, 2]
+      - [West, 2024, 2, 25.0, null]
+      - [West, 2024, 3, -5.0, 1]
+      - [null, 2024, 1, 7.0, 1]
+      - [North, 2024, 2, 40.0, 4]
+python: |
+  grid = model.evaluate(SUMMARIZECOLUMNS(
+      VcData["Region"], VcData["Year"],
+      {"Amt": CURRENCY(SUM(VcData["Amt"]) / 8), "Qty": SUM(VcData["Qty"])},
+  ))
+  result = visual_calc(grid, {
+      "RS": "RUNNINGSUM([Amt])",
+      "RSL": "RUNNINGSUM([Amt], ROWS, LAST, HIGHESTPARENT)",
+      "MA": "MOVINGAVERAGE([Amt], 2)",
+      "P": "PREVIOUS([Amt])",
+      "C": "COLLAPSE([Amt], ROWS)",
+      "CA": "COLLAPSEALL([Qty], ROWS)",
+      "F": "FIRST([Region])",
+      "L": "LAST([Region], ROWS, FIRST)",
+  }, rows=[VcData["Region"], VcData["Year"]], order_by=[VcData["Region"], VcData["Year"], DESC])
+expected:
+  ordered: false
+  columns: {'VcData[Region]': string, 'VcData[Year]': integer, '[Amt]': currency, '[Qty]': integer, '[RS]': currency,
+    '[RSL]': currency, '[MA]': currency, '[P]': currency, '[C]': currency, '[CA]': integer, '[F]': string,
+    '[L]': string}
+  rows:
+  - [East, 2023, 3.75, 4, 8.375, 7.5, 3.75, 3.75, 3.75, 4, null, West]
+  - [West, 2023, 2.5, 3, 18.375, 5.0, 2.5, 2.5, 2.5, 3, null, West]
+  - [null, 2024, 0.875, 1, 0.875, 0.875, 0.875, null, 0.875, 1, null, West]
+  - [East, 2024, 3.75, 2, 4.625, 3.75, 2.3125, 0.875, 3.75, 2, null, West]
+  - [West, 2024, 2.5, 1, 15.875, 2.5, 3.75, 5.0, 2.5, 1, null, West]
+  - [North, 2024, 5.0, 4, 13.375, 5.0, 4.375, 3.75, 5.0, 4, null, West]
