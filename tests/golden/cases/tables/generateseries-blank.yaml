@@ -1,0 +1,14 @@
+id: generateseries-blank
+description: GENERATESERIES with a BLANK argument is an error.
+source: powerbi
+reference: Power BI Desktop, query tool (Test Landing), literals only
+powerbi_version: Analysis Services engine 17.0.93.23
+python: |
+  result = model.evaluate(GENERATESERIES(BLANK(), 2))
+dax: |
+  EVALUATE
+      GENERATESERIES(BLANK(), 2)
+expected:
+  error:
+    type: DaxError
+    message_matches: The arguments in GenerateSeries function

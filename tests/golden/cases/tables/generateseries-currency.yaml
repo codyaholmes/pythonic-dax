@@ -1,0 +1,25 @@
+id: generateseries-currency
+description: GENERATESERIES is Fixed Decimal when start and increment are Fixed Decimal, or one is Fixed Decimal
+  and the other a whole number.
+source: powerbi
+reference: Power BI Desktop, query tool (Test Landing), literals only
+powerbi_version: Analysis Services engine 17.0.93.23
+python: |
+  result = model.evaluate(UNION(
+      GENERATESERIES(CURRENCY(0.1), CURRENCY(1), CURRENCY(0.3)), GENERATESERIES(1, 2, CURRENCY(0.5)),
+  ))
+dax: |
+  EVALUATE
+      UNION(GENERATESERIES(CURRENCY(0.1), CURRENCY(1), CURRENCY(0.3)), GENERATESERIES(1, 2, CURRENCY(0.5)))
+expected:
+  ordered: false
+  columns:
+    '[Value]': currency
+  rows:
+  - [0.1]
+  - [0.4]
+  - [0.7]
+  - [1.0]
+  - [1.0]
+  - [1.5]
+  - [2.0]

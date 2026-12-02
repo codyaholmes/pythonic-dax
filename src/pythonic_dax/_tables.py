@@ -205,19 +205,45 @@ def _datatable_value(dax_type: Any, literal: Literal_) -> Value:
     raise NotSupportedError(f"DATATABLE value {v!r} in a {dax_type} column")
 
 
+_SERIES_LIMIT = 10_000_000
+
+
 def _generateseries(ev: Evaluator, args: list[Any], ctx: Context) -> TableValue:
+    """Values from start to end. Power BI adds the increment again and again and keeps
+    each value up to the end, so 0 to 1 by 0.1 ends at 0.9999999999999999. The column's
+    type is the type of start + increment: Whole Number, Fixed Decimal or Decimal
+    (checked in Power BI Desktop)."""
     start = ev.scalar(args[0], ctx)
     end = ev.scalar(args[1], ctx)
-    step = 1
+    step: Any = 1
     if len(args) > 2 and not isinstance(args[2], _Omitted):
         step = ev.scalar(args[2], ctx)
+    if start is None or end is None or step is None:
+        raise DaxError("The arguments in GenerateSeries function cannot be blank.")
     for v in (start, end, step):
-        if not isinstance(v, int) or isinstance(v, bool):
-            raise NotSupportedError("GENERATESERIES with values that aren't whole numbers")
+        if not isinstance(v, int | float | Decimal) or isinstance(v, bool):
+            raise NotSupportedError("GENERATESERIES of values that aren't numbers")
+        if isinstance(v, float) and not math.isfinite(v):
+            raise NotSupportedError("GENERATESERIES with an infinite or NaN value")
     if step <= 0:
         raise DaxError("The increment value must be greater than zero.")
-    values = list(range(start, end + 1, step)) if end >= start else []
-    return Frame([ResultColumn("[Value]", DaxType.INTEGER)], [[v] for v in values])
+    if (float(end) - float(start)) / float(step) > _SERIES_LIMIT:
+        raise NotSupportedError(f"GENERATESERIES of more than {_SERIES_LIMIT:,} values")
+    if isinstance(start, int) and isinstance(step, int):
+        dax_type = DaxType.INTEGER
+        first: Any = start
+    elif isinstance(start, float) or isinstance(step, float):
+        dax_type = DaxType.DECIMAL
+        first = float(start)
+    else:
+        dax_type = DaxType.CURRENCY
+        first = sc.to_currency(Decimal(start))
+    values: list[Any] = []
+    value = first
+    while sc.compare("<=", value, end):
+        values.append(value)
+        value = sc.arithmetic("+", value, step)
+    return Frame([ResultColumn("[Value]", dax_type)], [[v] for v in values])
 
 
 # --- TOPN ----------------------------------------------------------------------------

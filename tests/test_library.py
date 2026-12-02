@@ -99,7 +99,7 @@ def test_iferror_of_a_measure(model: pdax.Model) -> None:
     [
         FORMAT(1234.5, "#,##0.00", "de-DE"),
         FORMAT(1, "Bogus Name 0x"),
-        coerce("1") + 1,
+        coerce("(5)") + 1,  # text Power BI reads by its own rules
         ROUND(1.5, 0.5),
         SQRT(BLANK()),
         MROUND(10, -3),

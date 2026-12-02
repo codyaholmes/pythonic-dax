@@ -102,7 +102,12 @@ def infer_type(node: Any) -> StaticType:
             return DaxType.STRING
         return arithmetic_type(node.op, infer_type(node.left), infer_type(node.right))
     if isinstance(node, UnaryOp):
-        return infer_type(node.operand)
+        operand = infer_type(node.operand)
+        if node.op == "-" and operand is DaxType.STRING:
+            return DaxType.DECIMAL  # text is read as a Decimal Number
+        if node.op == "-" and operand is DaxType.BOOLEAN:
+            return DaxType.INTEGER
+        return operand
     if isinstance(node, Call):
         name = node.name
         args = node.args
@@ -131,7 +136,11 @@ def infer_type(node: Any) -> StaticType:
                 [infer_type(args[0]), BLANK_TYPE if alternate is None else infer_type(alternate)]
             )
         if name in ("MIN", "MAX"):
-            return unify([infer_type(args[0]), infer_type(args[1])])
+            pair = {infer_type(args[0]), infer_type(args[1])}
+            numbers = {DaxType.INTEGER, DaxType.DECIMAL, DaxType.CURRENCY}
+            if len(pair) == 2 and DaxType.DATETIME in pair and pair - {DaxType.DATETIME} <= numbers:
+                return DaxType.DECIMAL  # a date/time against a number: its serial
+            return unify(list(pair) if len(pair) > 1 else [*pair, *pair])
         if name == "IF":
             otherwise = args[2] if len(args) > 2 and not isinstance(args[2], _Omitted) else None
             return unify(
@@ -169,7 +178,9 @@ def arithmetic_type(op: str, a: StaticType, b: StaticType) -> StaticType:
     for t in (a, b):
         if t == BLANK_TYPE or t is DaxType.BOOLEAN:
             t = DaxType.INTEGER
-        if t is None or t is DaxType.STRING:
+        if t is DaxType.STRING:
+            t = DaxType.DECIMAL  # text is read as a Decimal Number ("1" + 1 is 2.0)
+        if t is None:
             return None
         kinds.append(t)
     x, y = kinds
@@ -1002,8 +1013,6 @@ class Evaluator:
             i += 1
         rest = args[i:]
         named = [(name.value, expr) for name, expr in zip(rest[::2], rest[1::2], strict=True)]
-        if not named:
-            raise NotSupportedError("SUMMARIZECOLUMNS without expressions")
         if ctx.rows:
             raise NotSupportedError("SUMMARIZECOLUMNS inside a row context")
 
@@ -1031,13 +1040,16 @@ class Evaluator:
         self, group: list[Column], named: list[tuple[str, Any]], ctx: Context
     ) -> list[tuple[tuple[Value, ...], list[Value]]]:
         """Each existing combination of the group-by values, with the expressions'
-        results, leaving out combinations where every result is BLANK.
+        results, leaving out combinations where every result is BLANK. With no
+        expressions, every combination is kept (checked in Power BI Desktop).
 
         Columns of one table give the combinations that exist in it, under the filters
         on that table's own columns only (relationships don't narrow them); the tables
         are then combined in every way.
         """
         tables, combos = self.group_combinations(group, ctx, named)
+        if not named:
+            return [(combo, []) for combo in (combos.rows() if combos.width else [()])]
         from ._batch import batch_group_rows
 
         batched = batch_group_rows(self, tables, combos, named, ctx)

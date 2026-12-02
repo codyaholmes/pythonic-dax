@@ -12,7 +12,7 @@ Power BI model that has them is imported.
 
 | Feature | Why it's left out | What to do instead |
 |---|---|---|
-| Many-to-many relationships | Not needed for the models this library serves. A many-to-many relationship can be declared, but filtering through it is refused. | Model a bridge table with two one-to-many relationships. |
+| Many-to-many relationships | Not needed for the models this library serves. Declaring one (`cardinality="many_to_many"`, or keys duplicated on both sides) raises an error, and so does importing a model that has one. | Model a bridge table with two one-to-many relationships. |
 | DirectQuery and Dual storage modes | All data is imported into Polars, so every table behaves as Import. | Load the table from the database with `sources.Database`. |
 | Field parameters | A report-layer feature. | Let the app switch between measures or columns. |
 | DAX user-defined functions (`DEFINE FUNCTION`) | Not needed. | Write a Python function that returns an expression. |
