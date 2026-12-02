@@ -138,6 +138,14 @@ def _strict_cast(series: pl.Series, target: pl.DataType, dax_type: DaxType) -> p
         ) from exc
 
 
+def trim_trailing_spaces(series: pl.Series) -> pl.Series:
+    """Text with its trailing spaces removed, as Power BI stores loaded text (leading
+    spaces stay). Other series are returned as they are."""
+    if series.dtype != pl.String:
+        return series
+    return series.str.strip_chars_end(" ")
+
+
 def first_spellings(series: pl.Series) -> pl.Series:
     """Text values that differ only by case or trailing spaces, each replaced by the
     first such spelling in the series: the one Power BI keeps when it loads the rows

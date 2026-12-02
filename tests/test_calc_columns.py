@@ -207,9 +207,17 @@ def test_text_spellings_first_applies_to_tables_and_columns() -> None:
     assert people.data["Name"].to_list() == ["Ann", "Ann", "bob", "bob"]
     model.add_column(people, "Shout", pdax.UPPER(people["Name"]).concat(people["Id"] * 0))
     model.add_column(people, "Pick", pdax.IF(people["Id"] < 3, "x", "X"))
-    assert people.data["Pick"].to_list() == ["x", "x", "x", "x"]
+    # Calculated columns keep the values they compute (checked in Power BI Desktop).
+    assert people.data["Pick"].to_list() == ["x", "x", "X", "X"]
     model.refresh()
     assert people.data["Name"].to_list() == ["Ann", "Ann", "bob", "bob"]
+
+
+def test_loaded_text_loses_trailing_spaces() -> None:
+    """Power BI trims trailing spaces from loaded text and keeps leading ones."""
+    model = pdax.Model()
+    t = model.add_table("T", pl.DataFrame({"S": ["solo ", " lead", "x  ", None]}))
+    assert t.data["S"].to_list() == ["solo", " lead", "x", None]
 
 
 def test_text_spellings_is_checked() -> None:

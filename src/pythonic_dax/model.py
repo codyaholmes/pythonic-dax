@@ -23,7 +23,7 @@ from .objects import (
     duplicate_count,
 )
 from .sources import Source, as_source
-from .types import DaxType, first_spellings
+from .types import DaxType
 
 
 class Model:
@@ -48,12 +48,14 @@ class Model:
         self.text_spellings = text_spellings
         """How text values that differ only by case or trailing spaces are handled.
 
-        Power BI compares text without case and stores one spelling per value: the
-        one it loads first. ``"refuse"`` (the default) raises
-        :class:`NotSupportedError` where such values would show, since the load order
-        decides the spelling. ``"first"`` keeps the first spelling in each column's row
-        order for every row, which matches Power BI when it loads the rows in the same
-        order (one partition, rows as the source returns them)."""
+        When Power BI loads a table it trims trailing spaces from text (always done
+        here too) and stores one spelling for values that differ only by case: the one
+        it loads first. ``"refuse"`` (the default) raises :class:`NotSupportedError`
+        where such values would show, since the load order decides the spelling.
+        ``"first"`` keeps the first spelling in each loaded column's row order for
+        every row, which matches Power BI when it loads the rows in the same order (one
+        partition, rows as the source returns them). Calculated columns and tables keep
+        the values they compute, as in Power BI."""
         self.annotations: dict[str, str] = {}
         self._tables: NameMap[Table] = NameMap("table")
         self._measures: NameMap[Measure] = NameMap("measure")
@@ -860,6 +862,7 @@ class Model:
 
 
 class _CalculatedTable(Source):
+    calculated = True  # its text is kept as computed (not trimmed like loaded data)
     """The source of a calculated table: its expression, evaluated on the model."""
 
     def __init__(self, model: Model, expression: Any, renames: dict[str, str]) -> None:
@@ -940,13 +943,6 @@ def _transitions(node: Any) -> bool:
 
 
 def _series(column: Column, values: list[Any]) -> pl.Series:
-    series = _plain_series(column, values)
-    if column.table.model.text_spellings == "first":
-        series = first_spellings(series)
-    return series
-
-
-def _plain_series(column: Column, values: list[Any]) -> pl.Series:
     from ._evaluate import convert
 
     values = [convert(v, column.data_type) for v in values]
