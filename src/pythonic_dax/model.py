@@ -23,7 +23,7 @@ from .objects import (
     duplicate_count,
 )
 from .sources import Source, as_source
-from .types import DaxType
+from .types import DaxType, first_spellings
 
 
 class Model:
@@ -34,9 +34,26 @@ class Model:
     >>> Exams["VOID_FL"].set(description="A flag for voids.")
     """
 
-    def __init__(self, *, description: str | None = None, culture: str = "en-US") -> None:
+    def __init__(
+        self,
+        *,
+        description: str | None = None,
+        culture: str = "en-US",
+        text_spellings: str = "refuse",
+    ) -> None:
+        if text_spellings not in ("refuse", "first"):
+            raise ValueError('text_spellings must be "refuse" or "first"')
         self.description = description
         self.culture = culture
+        self.text_spellings = text_spellings
+        """How text values that differ only by case or trailing spaces are handled.
+
+        Power BI compares text without case and stores one spelling per value: the
+        one it loads first. ``"refuse"`` (the default) raises
+        :class:`NotSupportedError` where such values would show, since the load order
+        decides the spelling. ``"first"`` keeps the first spelling in each column's row
+        order for every row, which matches Power BI when it loads the rows in the same
+        order (one partition, rows as the source returns them)."""
         self.annotations: dict[str, str] = {}
         self._tables: NameMap[Table] = NameMap("table")
         self._measures: NameMap[Measure] = NameMap("measure")
@@ -923,6 +940,13 @@ def _transitions(node: Any) -> bool:
 
 
 def _series(column: Column, values: list[Any]) -> pl.Series:
+    series = _plain_series(column, values)
+    if column.table.model.text_spellings == "first":
+        series = first_spellings(series)
+    return series
+
+
+def _plain_series(column: Column, values: list[Any]) -> pl.Series:
     from ._evaluate import convert
 
     values = [convert(v, column.data_type) for v in values]

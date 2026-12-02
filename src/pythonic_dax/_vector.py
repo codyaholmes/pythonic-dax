@@ -410,6 +410,8 @@ def column_aggregation(ev: Evaluator, name: str, column: Column, values: pl.Seri
     if name in ("MIN", "MAX"):
         if dax_type is DaxType.BOOLEAN:
             raise NotSupportedError(f"{name} of a True/False column")
+        if dax_type is DaxType.STRING:
+            return _text_min_max(ev, name, column, values)
         if dax_type not in (*_KINDS, DaxType.DATETIME):
             raise NoVector
         how = name.lower()
@@ -443,6 +445,23 @@ def column_aggregation(ev: Evaluator, name: str, column: Column, values: pl.Seri
         combine = None if name.startswith("DISTINCT") else ("sum",)
         return Aggregation(lambda v: [count(v)], lambda r: int(r[0]) or None, combine)
     raise NoVector
+
+
+def _text_min_max(ev: Evaluator, name: str, column: Column, values: pl.Series) -> Aggregation:
+    """MIN or MAX of text, ordered without case, when every value (in any group) is
+    plain letters, digits and spaces; otherwise the row-by-row path decides."""
+    try:
+        ev.storage.check_text(column)
+    except NotSupportedError:
+        raise NoVector from None
+    if not values.drop_nulls().str.contains(r"^[A-Za-z0-9 ]*$").all():
+        raise NoVector
+
+    def build(v: pl.Expr) -> list[pl.Expr]:
+        ordered = v.drop_nulls().sort_by(v.drop_nulls().str.to_lowercase())
+        return [ordered.first() if name == "MIN" else ordered.last(), v.count()]
+
+    return Aggregation(build, lambda r: r[0] if r[1] else None)
 
 
 def iterator_aggregation(

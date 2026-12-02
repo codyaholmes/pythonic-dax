@@ -74,6 +74,7 @@ class Case:
     reference: str | None = None
     powerbi_version: str | None = None
     tmdl: str | None = None  # a model imported from tests/fixtures/<tmdl>
+    options: dict[str, Any] | None = None  # keyword arguments for pdax.Model
 
 
 def parse_column_ref(ref: str) -> tuple[str, str]:
@@ -157,6 +158,7 @@ def load_case(path: Path) -> Case:
         reference=raw.get("reference"),
         powerbi_version=raw.get("powerbi_version"),
         tmdl=tmdl,
+        options=model.get("options") or {},
     )
 
 
@@ -255,10 +257,11 @@ def run_case(case: Case, run: Run | None = None) -> Any:
 
 def new_case_model(case: Case) -> pdax.Model:
     """An empty model, or for a ``tmdl:`` case the imported model with the case's rows."""
+    options = case.options or {}
     if case.tmdl is None:
-        return pdax.Model()
+        return pdax.Model(**options)
     data = {name: build_frame(t["columns"], t.get("rows") or []) for name, t in case.tables.items()}
-    return pdax.from_tmdl(FIXTURES_DIR / case.tmdl, data=data)
+    return pdax.from_tmdl(FIXTURES_DIR / case.tmdl, data=data, **options)
 
 
 def add_case_tables(case: Case, model: pdax.Model) -> dict[str, Any]:

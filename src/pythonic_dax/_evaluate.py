@@ -378,6 +378,24 @@ _CONTEXT_FNS = frozenset(
 )
 
 
+def _vector_enabled() -> bool:
+    from . import _vector
+
+    return _vector.ENABLED
+
+
+# Scalar functions that see no filter context (True/False filters built only from these
+# and their own columns give the same filter in every context).
+_FIXED_FNS = frozenset(
+    {"NOT", "ISBLANK", "AND", "OR", "TRUE", "FALSE", "BLANK", "UPPER", "LOWER", "LEFT",
+     "RIGHT", "MID", "LEN", "TRIM", "YEAR", "MONTH", "DAY", "CONTAINSSTRING", "SEARCH",
+     "FIND", "ABS", "INT", "VALUE", "DATE", "IF", "COALESCE"}
+)  # fmt: skip
+
+# Functions whose value can differ from row to row however their arguments look.
+_ROW_BOUND_FNS = frozenset({"EARLIER", "EARLIEST", "RAND", "RANDBETWEEN"})
+
+
 class Evaluator:
     def __init__(self, model: Model, computing: Column | None = None) -> None:
         self.model = model
@@ -386,6 +404,12 @@ class Evaluator:
         self._measures: dict[tuple[Any, ...], Value] = {}
         self._measure_tables: dict[int, frozenset[int] | None] = {}
         self._groups: dict[int, int] | None = None
+        self._call_reads: dict[int, Any] = {}
+        self._fixed: dict[int, tuple[Any, bool]] = {}
+        self._bool_filters: dict[tuple[int, ...], Any] = {}
+        # Calculated-column aggregations computed for all rows at once (``_columns``).
+        self._precol: dict[int, tuple[Any, list[Value]]] | None = None
+        self._precol_home: Table | None = None
 
     # --- entry points ---------------------------------------------------------------
 
@@ -395,10 +419,98 @@ class Evaluator:
         return self.to_frame(value).to_polars()
 
     def column_values(self, table: Table, node: Node) -> list[Value]:
-        """A calculated column: the expression evaluated in the row context of each row."""
+        """A calculated column: the expression evaluated in the row context of each row.
+
+        Variables at the top of the formula whose value can't depend on the row (they
+        read only tables the row's filters can't reach, and no row values) are
+        evaluated once, the first time a row uses them, and shared by every row.
+        """
         ext = self.storage.ext(table)
         count = ext.height - (1 if self.storage.blank_index(table) is not None else 0)
-        return [self.scalar(node, Context(rows=(RowRef(table, i),))) for i in range(count)]
+        shared: dict[int, _Lazy] = {}
+        body = node
+        steps: list[tuple[str, Node]] = []
+        while isinstance(body, VarBlock):
+            steps += body.variables
+            body = body.body
+        if steps and _vector_enabled():
+            for _, value in steps:
+                if self._row_free(value, table, set(shared)):
+                    compute = self.table if value.kind == "table" else self.scalar
+                    shared[id(value)] = _Lazy(partial(compute, value, Context(env=dict(shared))))
+        from ._columns import precompute
+
+        self._precol = precompute(self, table, body)
+        self._precol_home = table
+        try:
+            if not shared:
+                return [self.scalar(node, Context(rows=(RowRef(table, i),))) for i in range(count)]
+            return self._column_rows(table, count, steps, body, shared)
+        finally:
+            self._precol = None
+
+    def _column_rows(
+        self,
+        table: Table,
+        count: int,
+        steps: list[tuple[str, Node]],
+        body: Node,
+        shared: dict[int, _Lazy],
+    ) -> list[Value]:
+        values = []
+        for i in range(count):
+            ctx = Context(rows=(RowRef(table, i),))
+            env: dict[int, _Lazy] = {}
+            for _, value in steps:
+                lazy = shared.get(id(value))
+                if lazy is None:
+                    compute = self.table if value.kind == "table" else self.scalar
+                    lazy = _Lazy(partial(compute, value, replace(ctx, env=dict(env))))
+                env[id(value)] = lazy
+            values.append(self.scalar(body, replace(ctx, env=env)))
+        return values
+
+    def _row_free(self, node: Any, home: Table, known: set[int]) -> bool:
+        """Whether a calculated column's sub-expression has the same value in every row
+        of ``home``: it reads no row values, and the row's filters (context transition)
+        can't reach any table it reads. ``known`` holds variables that are row-free."""
+        reads = self._reads(node, known)
+        if reads is None:
+            return False
+        groups = self._table_groups()
+        home_group = groups.get(id(home))
+        return home_group is not None and all(
+            id(t) in groups and groups[id(t)] != home_group for t in reads
+        )
+
+    def _reads(self, node: Any, known: set[int] = frozenset()) -> set[Table] | None:  # type: ignore[assignment]
+        """The model tables an expression reads, with the measures it uses; None when
+        that can't be told (row-context functions, outer variables, bare [Column])."""
+        if not hasattr(node, "walk"):
+            return None
+        inner = {id(v) for n in node.walk() if isinstance(n, VarBlock | TableVarBlock)
+                 for _, v in n.variables}  # fmt: skip
+        exprs = [node, *(m.expression for m in measures_in(node))]
+        tables: set[Table] = set()
+        for e in exprs:
+            if not hasattr(e, "walk"):
+                return None
+            for n in e.walk():
+                if isinstance(n, UnsupportedDax | ColumnName):
+                    return None
+                name = getattr(n, "name", None)
+                if isinstance(n, Call | TableCall) and name in _ROW_BOUND_FNS:
+                    return None
+                if name in _CONTEXT_FNS:
+                    return None
+                if isinstance(n, VarRef | TableVarRef):
+                    if id(n.value) not in inner and id(n.value) not in known:
+                        return None
+                elif isinstance(n, Table):
+                    tables.add(n)
+                elif is_column(n):
+                    tables.add(n.table)
+        return tables
 
     def to_frame(self, value: TableValue) -> Frame:
         if isinstance(value, Frame):
@@ -427,6 +539,17 @@ class Evaluator:
     def scalar(self, node: Any, ctx: Context) -> Value:
         if isinstance(node, Precomputed):
             return node.value
+        if self._precol:
+            hit = self._precol.get(id(node))
+            if hit is not None and len(ctx.rows) == 1 and not ctx.filters.filters:
+                row = ctx.rows[0]
+                if (
+                    isinstance(row, RowRef)
+                    and row.table is self._precol_home
+                    and row.columns is None
+                    and not ctx.filters.overrides
+                ):
+                    return hit[1][row.index]
         if isinstance(node, Literal_):
             v = node.value
             if isinstance(v, Decimal):
@@ -473,6 +596,46 @@ class Evaluator:
         value = self.scalar(measure.expression, inner)
         self._measures[key] = value
         return value
+
+    def unreached_rows(self, args: list[Any], ctx: Context) -> Context:
+        """CALCULATE's context without row contexts whose transition can't change its
+        result: nothing in its arguments reads a table the rows' filters can reach,
+        and nothing reads the rows' values. The filter contexts are then the same for
+        every row, so their visible rows are computed once."""
+        if not ctx.rows or not _vector_enabled():
+            return ctx
+        key = hash(tuple(id(a) for a in args))
+        hit = self._call_reads.get(key)
+        if hit is None or any(a is not b for a, b in zip(hit[0], args, strict=False)):
+            found: set[Table] | None = set()
+            for a in args:
+                if isinstance(a, _Omitted):
+                    continue
+                part = self._reads(a)
+                if part is None:
+                    found = None
+                    break
+                found |= part  # type: ignore[operator]
+            reads = None if found is None else frozenset(id(t) for t in found)
+            self._call_reads[key] = (args, reads)
+        else:
+            reads = hit[1]
+        if reads is None:
+            return ctx
+        groups = self._table_groups()
+        if any(t not in groups for t in reads):
+            return ctx
+        reached = {groups[t] for t in reads}
+        for row in ctx.rows:
+            if isinstance(row, RowRef):
+                tables = [row.table]
+            else:
+                tables = [c.column.table for c in row.frame.columns if c.column is not None]
+                if len(tables) != len(row.frame.columns):
+                    return ctx  # a column without lineage: keep the rows as they are
+            if any(groups.get(id(t), -1) in reached or id(t) not in groups for t in tables):
+                return ctx
+        return replace(ctx, rows=())
 
     def _unreached(self, measure: Any, rows: Sequence[Row]) -> bool:
         """Whether no table the rows filter is connected, through any relationship, to
@@ -1012,8 +1175,50 @@ class Evaluator:
                 columns.extend(self.expanded_columns(a, ctx.filters, changes.unsure))
         return columns
 
+    def fixed_condition(self, node: Any) -> bool:
+        """Whether a True/False filter argument gives the same filter in every filter
+        and row context: it reads only its own columns (and variables), with no
+        aggregation, measure or table, so ``FILTER(ALL(<its columns>), ...)`` can't
+        see the context."""
+        hit = self._fixed.get(id(node))
+        if hit is not None and hit[0] is node:
+            return hit[1]
+        fixed = getattr(node, "kind", None) == "scalar" and hasattr(node, "walk")
+        if fixed:
+            for n in node.walk():
+                if isinstance(n, Call):
+                    if n.name not in _FIXED_FNS:
+                        fixed = False
+                        break
+                elif not (
+                    is_column(n)
+                    or isinstance(n, BinaryOp | UnaryOp | Literal_ | VarRef | TableVarRef)
+                ):
+                    fixed = False
+                    break
+        self._fixed[id(node)] = (node, fixed)
+        return fixed
+
     def _boolean_filter(self, node: Any, ctx: Context) -> ColumnFilter:
         """A True/False filter: ``FILTER(ALL(<its columns>), <condition>)``."""
+        if _vector_enabled() and self.fixed_condition(node):
+            refs = tuple(
+                ctx.env.get(id(n.value)) for n in node.walk() if isinstance(n, VarRef | TableVarRef)
+            )
+            key = (id(node), *(id(r) for r in refs))
+            hit = self._bool_filters.get(key)
+            if (
+                hit is not None
+                and hit[0] is node
+                and all(a is b for a, b in zip(hit[1], refs, strict=True))
+            ):
+                return hit[2]  # type: ignore[no-any-return]
+            result = self._boolean_filter_of(node, ctx)
+            self._bool_filters[key] = (node, refs, result)
+            return result
+        return self._boolean_filter_of(node, ctx)
+
+    def _boolean_filter_of(self, node: Any, ctx: Context) -> ColumnFilter:
         columns: list[Column] = []
         for c in row_context_columns(node):
             if not any(c is d for d in columns):
@@ -1579,11 +1784,11 @@ def _vector_literal(column: Column, value: Any) -> Any:
 
 
 def _calculate(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
-    return ev.scalar(args[0], ev.calculate_context(args[1:], ctx))
+    return ev.scalar(args[0], ev.calculate_context(args[1:], ev.unreached_rows(args, ctx)))
 
 
 def _calculatetable(ev: Evaluator, args: list[Any], ctx: Context) -> TableValue:
-    return ev.table(args[0], ev.calculate_context(args[1:], ctx))
+    return ev.table(args[0], ev.calculate_context(args[1:], ev.unreached_rows(args, ctx)))
 
 
 def _all_table(name: str) -> Callable[[Evaluator, list[Any], Context], TableValue]:

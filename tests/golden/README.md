@@ -17,6 +17,7 @@ model:
       columns: {ProductKey: integer, Color: string}
       rows:
         - [1, Red]
+  # options: {text_spellings: first} # optional keyword arguments for pdax.Model
   relationships:
     - from: Sales[ProductKey]        # the many side
       to: Product[ProductKey]       # the one side

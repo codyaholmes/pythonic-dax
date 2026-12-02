@@ -289,7 +289,9 @@ class Storage:
         distinct = lower.n_unique() if case_ok else values.len()
         if lower.str.strip_chars_end(" ").n_unique() != distinct:
             raise NotSupportedError(
-                f"text values in {column.ref} that differ only by case or trailing spaces"
+                f"text values in {column.ref} that differ only by case or trailing spaces "
+                "(Power BI keeps the spelling it loads first; pass "
+                'text_spellings="first" to the model to keep the first in row order)'
             )
         self.cache.text[key] = data
 

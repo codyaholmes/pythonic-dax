@@ -136,3 +136,16 @@ def _strict_cast(series: pl.Series, target: pl.DataType, dax_type: DaxType) -> p
         raise ModelError(
             f"column {series.name!r}: a value doesn't fit DAX type {dax_type.value}"
         ) from exc
+
+
+def first_spellings(series: pl.Series) -> pl.Series:
+    """Text values that differ only by case or trailing spaces, each replaced by the
+    first such spelling in the series: the one Power BI keeps when it loads the rows
+    in this order. Other series are returned as they are."""
+    if series.dtype != pl.String:
+        return series
+    key = series.str.to_lowercase().str.strip_chars_end(" ")
+    if key.n_unique() == series.n_unique():
+        return series
+    frame = pl.DataFrame({"v": series, "k": key})
+    return frame.select(pl.col("v").first().over("k"))["v"].alias(series.name)
