@@ -230,7 +230,8 @@ class _Home:
         ev.storage.check_text(column)
         index = _vector.related_index(ev, self.home, column.table).filter(self.real)
         values = ev.storage.ext(column.table)[column.name].gather(index)
-        return values.to_list()
+        result: list[Value] = values.to_list()
+        return result
 
     def _aggregation(self, node: Any) -> tuple[Table, Any]:
         """The table aggregated and an equivalent aggregation call over that table, in
