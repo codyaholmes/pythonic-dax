@@ -306,6 +306,10 @@ def _same_shape(frames: list[Frame], function: str) -> None:
 
 
 def _keys(frame: Frame) -> list[tuple[Any, ...]]:
+    return _row_keys(frame.rows)
+
+
+def _row_keys(rows: list[list[Value]]) -> list[tuple[Any, ...]]:
     def norm(v: Value) -> Any:
         if isinstance(v, str):
             return ("text", v.lower())
@@ -315,15 +319,7 @@ def _keys(frame: Frame) -> list[tuple[Any, ...]]:
             return ("number", float(v))
         return ("other", v)
 
-    return [tuple(norm(v) for v in row) for row in frame.rows]
-
-
-def _check_case(frames: list[Frame], function: str) -> None:
-    for f in frames:
-        for i in range(len(f.columns)):
-            texts = {r[i] for r in f.rows if isinstance(r[i], str)}
-            if len({t.lower() for t in texts}) != len(texts):
-                raise NotSupportedError(f"{function} with text values that differ only by case")
+    return [tuple(norm(v) for v in row) for row in rows]
 
 
 def _union(ev: Evaluator, args: list[Any], ctx: Context) -> TableValue:
@@ -351,7 +347,6 @@ def _intersect_except(name: str) -> TableHandler:
         left = ev.to_frame(ev.table(args[0], ctx))
         right = ev.to_frame(ev.table(args[1], ctx))
         _same_shape([left, right], name)
-        _check_case([left, right], name)
         found = set(_keys(right))
         keep = name == "INTERSECT"
         rows = [r for r, k in zip(left.rows, _keys(left), strict=True) if (k in found) == keep]
@@ -377,14 +372,13 @@ def _natural_join(outer: bool) -> TableHandler:
         for j in extra:
             if any(right.columns[j].name.lower() == c.name.lower() for c in left.columns):
                 raise DaxError(f"The column {right.columns[j].name} appears in both tables.")
-        _check_case([left, right], "NATURALINNERJOIN")
         index: dict[tuple[Any, ...], list[list[Value]]] = {}
-        right_keys = _keys(Frame(right.columns, [[r[j] for _, j in common] for r in right.rows]))
+        right_keys = _row_keys([[r[j] for _, j in common] for r in right.rows])
         for r, k in zip(right.rows, right_keys, strict=True):
             if any(v[1] is None for v in k):
                 continue  # BLANK keys never match
             index.setdefault(k, []).append(r)
-        left_keys = _keys(Frame(left.columns, [[r[i] for i, _ in common] for r in left.rows]))
+        left_keys = _row_keys([[r[i] for i, _ in common] for r in left.rows])
         out = []
         for r, k in zip(left.rows, left_keys, strict=True):
             matches = index.get(k, [])
@@ -516,7 +510,6 @@ def _currentgroup(ev: Evaluator, args: list[Any], ctx: Context) -> TableValue:
 
 def _distinct_table(ev: Evaluator, value: TableValue) -> Frame:
     frame = ev.to_frame(value)
-    _check_case([frame], "DISTINCT")
     seen: set[tuple[Any, ...]] = set()
     rows = []
     for row, key in zip(frame.rows, _keys(frame), strict=True):

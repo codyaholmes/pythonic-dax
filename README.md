@@ -29,6 +29,8 @@ model.evaluate(SUMMARIZECOLUMNS(Product["Color"], {"Total": total, "Share": shar
 * [Using a model with Streamlit](docs/streamlit.md): building the model once, slicers
   as filters, preparing query results for charts and tables, and formatting values as
   Power BI does.
+* [What's left out](docs/scope.md): Power BI features that are out of scope, set aside
+  or in progress, and known limits.
 
 ## Status
 

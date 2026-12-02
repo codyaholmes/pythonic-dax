@@ -1,0 +1,40 @@
+id: text-case-first-measure-column
+description: >
+  Text that SUMMARIZECOLUMNS computes per group is stored with the first spelling in
+  the groups' order, which follows the table's storage order (here Id 6 first, so its
+  "M" wins over Id 1's "m"), not the sorted order.
+source: powerbi
+reference: >
+  Power BI Desktop, query tool; table D as a query-scoped DATATABLE with rows Id 6 down
+  to 1 (DEFINE TABLE D = DATATABLE("Id", INTEGER, {{6},{5},{4},{3},{2},{1}})) in Test Landing
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    D:
+      columns: {Id: integer}
+      rows:
+        - [6]
+        - [5]
+        - [4]
+        - [3]
+        - [2]
+        - [1]
+python: |
+  result = model.evaluate(SUMMARIZECOLUMNS(D["Id"], {
+      "m": SWITCH(MAX(D["Id"]), 1, "m", 2, "M", 3, "m", 4, "x", 5, "X", "M"),
+  }))
+dax: |
+  EVALUATE
+      SUMMARIZECOLUMNS(D[Id], "m", SWITCH(MAX(D[Id]), 1, "m", 2, "M", 3, "m", 4, "x", 5, "X", "M"))
+expected:
+  ordered: false
+  columns:
+    D[Id]: integer
+    '[m]': string
+  rows:
+    - [6, M]
+    - [5, X]
+    - [4, X]
+    - [3, M]
+    - [2, M]
+    - [1, M]

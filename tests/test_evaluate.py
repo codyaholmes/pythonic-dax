@@ -184,8 +184,8 @@ def test_new_filter_replaces_filters_on_its_columns(model: pdax.Model) -> None:
 # --- refusing to guess -----------------------------------------------------------------
 
 
-def test_text_values_differing_by_case_are_refused() -> None:
-    m = pdax.Model()
+def test_text_values_differing_by_case_are_refused_in_strict_mode() -> None:
+    m = pdax.Model(text_spellings="refuse")
     t = m.add_table("T", pl.DataFrame({"c": ["a", "A"], "x": [1, 2]}))
     total = m.add_measure("Total", SUM(t["x"]), table=t)
     with pytest.raises(pdax.NotSupportedError, match="differ only by case"):
@@ -337,7 +337,7 @@ def test_transition_that_cannot_reach_the_measure_is_skipped() -> None:
 
 
 def test_containsstring_refuses_what_a_kept_spelling_could_change() -> None:
-    m = pdax.Model()
+    m = pdax.Model(text_spellings="refuse")
     m.add_table("T", pl.DataFrame({"id": [1, 2, 3], "N": ["Ab", "AB", "  "]}))
     for find in ['""', '"b "', '"a?"']:
         with pytest.raises(pdax.NotSupportedError, match="differ only by case"):
@@ -368,8 +368,8 @@ def test_filter_against_a_variable_matches_row_by_row(monkeypatch: pytest.Monkey
     assert m.evaluate(query).equals(fast)
 
 
-def test_text_case_variants_are_still_refused_where_the_spelling_shows() -> None:
-    m = pdax.Model()
+def test_text_case_variants_are_refused_where_the_spelling_shows_in_strict_mode() -> None:
+    m = pdax.Model(text_spellings="refuse")
     m.add_table("T", pl.DataFrame({"name": ["Smith", "SMITH"], "v": [1, 2]}))
     for dax in [
         "VALUES(T[name])",

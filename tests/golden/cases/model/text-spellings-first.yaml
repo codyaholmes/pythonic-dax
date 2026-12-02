@@ -1,14 +1,13 @@
 id: text-spellings-first
 description: >
   Power BI compares text without case and stores one spelling per value in a column:
-  the first one it loads. With text_spellings="first", a column keeps the first
+  the first one it loads. By default (text_spellings="first"), a column keeps the first
   spelling in row order for every row, so "ana" shows as "Ana" and "Ng " as "Ng", and
   a calculated column built from them shows the stored spellings.
 source: powerbi
 reference: Power BI Desktop, query tool, made-up data (import table TxtCase in Test Landing, rows from an M #table, model calculated column Full)
 powerbi_version: Analysis Services engine 17.0.97.16
 model:
-  options: {text_spellings: first}
   tables:
     Patients:
       columns: {Acct: integer, First: string, Last: string}

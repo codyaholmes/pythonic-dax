@@ -221,6 +221,33 @@ Measures over a currency column return currency too, and their results come back
 `decimal.Decimal` values (`Decimal(19, 4)` in a frame), exactly as Power BI computes
 them. The [Streamlit guide](streamlit.md) shows how to turn them into floats for charts.
 
+### Text that differs only by case
+
+Power BI compares text without case, and it stores one spelling for values that
+differ only by case, so "ana", "Ana" and "ANA" all show as one of them. pythonic-dax
+does the same:
+
+* **Loaded tables** keep the first spelling in each column's row order, and lose
+  trailing spaces (leading spaces stay). That is what Power BI does when it loads the
+  rows in the same order, which holds for one source returning rows in a stable order.
+* **Calculated columns, calculated tables and every table a query or measure builds**
+  (`ADDCOLUMNS`, `UNION`, `SUMMARIZECOLUMNS` results, ...) also keep the first
+  spelling in their row order, column by column. Their trailing spaces stay, so `"q "`
+  and `"Q"` remain two values.
+* Text that is never stored in a table column, such as `"B" & "b"` or an expression
+  that `CONCATENATEX` computes for each row, keeps its case.
+
+```python
+cased = pdax.Model()
+People = cased.add_table("People", pl.DataFrame({"Id": [1, 2, 3], "Name": ["Ana", "ana ", "ANA"]}))
+assert People.data["Name"].to_list() == ["Ana", "Ana", "Ana"]
+```
+
+If your source can return rows in a different order than Power BI loads them (for
+example a table split into partitions), pass `text_spellings="refuse"` to `Model`.
+It then raises `NotSupportedError` wherever a loaded column's case variants would show,
+instead of guessing the spelling.
+
 ## 6. Relationships
 
 `model.add_relationship(many_side_column, one_side_column)` relates two tables. Filters

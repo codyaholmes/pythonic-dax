@@ -1,0 +1,27 @@
+id: text-case-first-union
+description: >
+  UNION builds a new table, so case variants from its inputs take the first spelling
+  in its row order ("b" shows as "B", "C" as "c").
+source: powerbi
+reference: Power BI Desktop, query tool, no model tables needed (run in Test Landing)
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    D:
+      columns: {Id: integer}
+      rows:
+        - [1]
+python: |
+  result = model.evaluate(UNION(ROW("t", "B"), ROW("t", "b"), ROW("t", "c"), ROW("t", "C")))
+dax: |
+  EVALUATE
+      UNION(ROW("t", "B"), ROW("t", "b"), ROW("t", "c"), ROW("t", "C"))
+expected:
+  ordered: false
+  columns:
+    '[t]': string
+  rows:
+    - [B]
+    - [B]
+    - [c]
+    - [c]

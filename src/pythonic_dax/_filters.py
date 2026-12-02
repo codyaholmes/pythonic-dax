@@ -290,8 +290,8 @@ class Storage:
             if values.str.to_lowercase().n_unique() != values.len():
                 raise NotSupportedError(
                     f"text values in {column.ref} that differ only by case "
-                    "(Power BI keeps the spelling it loads first; pass "
-                    'text_spellings="first" to the model to keep the first in row order)'
+                    '(the model uses text_spellings="refuse"; Power BI keeps the '
+                    'spelling it loads first, which text_spellings="first" copies)'
                 )
         self.cache.text[key] = data
 

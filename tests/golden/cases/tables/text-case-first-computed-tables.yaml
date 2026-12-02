@@ -1,0 +1,34 @@
+id: text-case-first-computed-tables
+description: >
+  Every table Power BI builds, a query result included, stores one spelling for text
+  values that differ only by case: the first in the table's row order, column by
+  column. Trailing spaces are kept, so "m " stays apart from "m".
+source: powerbi
+reference: Power BI Desktop, query tool, no model tables needed (run in Test Landing)
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    D:
+      columns: {Id: integer}
+      rows:
+        - [1]
+python: |
+  result = model.evaluate(model.parse_dax(
+      'ADDCOLUMNS(GENERATESERIES(1, 6), "t", '
+      'SWITCH([Value], 1, "m", 2, "M", 3, "m ", 4, "x", 5, "X", "M"))'
+  ))
+dax: |
+  EVALUATE
+      ADDCOLUMNS(GENERATESERIES(1, 6), "t", SWITCH([Value], 1, "m", 2, "M", 3, "m ", 4, "x", 5, "X", "M"))
+expected:
+  ordered: false
+  columns:
+    '[Value]': integer
+    '[t]': string
+  rows:
+    - [1, m]
+    - [2, m]
+    - [3, "m "]
+    - [4, x]
+    - [5, x]
+    - [6, m]

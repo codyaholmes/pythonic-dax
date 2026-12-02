@@ -347,14 +347,11 @@ class Table(_Metadata, TableExpr):
         """Whether this table's rows are in the order Power BI stores them, which decides
         the spelling it keeps for text that differs only by case (the first one).
 
-        That holds for a calculated table built by DATATABLE (its rows in the order
-        written), and for loaded data when the model trusts the load order
-        (``text_spellings="first"``). Other calculated tables come out in an order the
-        engine doesn't promise to share with Power BI."""
+        Calculated tables are taken in the engine's row order, as every table the
+        engine builds is. Loaded data counts when the model trusts the load order
+        (``text_spellings="first"``, the default)."""
         if getattr(self.source, "calculated", False):
-            from ._special import _DataTable
-
-            return isinstance(getattr(self.source, "expression", None), _DataTable)
+            return True
         return self.model.text_spellings == "first"
 
     def _load(self, column_types: dict[str, DaxType], first_load: bool) -> None:
