@@ -157,3 +157,16 @@ def first_spellings(series: pl.Series) -> pl.Series:
         return series
     frame = pl.DataFrame({"v": series, "k": key})
     return frame.select(pl.col("v").first().over("k"))["v"].alias(series.name)
+
+
+def case_first_spellings(series: pl.Series) -> pl.Series:
+    """Text values that differ only by case, each replaced by the first such spelling in
+    the series, as Power BI stores a calculated column or table (which keeps trailing
+    spaces, so "q " and "Q" stay apart). Other series are returned as they are."""
+    if series.dtype != pl.String:
+        return series
+    key = series.str.to_lowercase()
+    if key.n_unique() == series.n_unique():
+        return series
+    frame = pl.DataFrame({"v": series, "k": key})
+    return frame.select(pl.col("v").first().over("k"))["v"].alias(series.name)

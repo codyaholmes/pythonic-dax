@@ -2,8 +2,8 @@ id: text-loaded-trim-and-first
 description: >
   Loaded text loses its trailing spaces (leading spaces stay), and values that differ
   only by case all show the first spelling loaded, even when a later one is "nicer".
-  A calculated column keeps the text it computes, trailing spaces included (Power
-  BI also keeps its case variants apart, which the engine still refuses).
+  A calculated column keeps the text it computes, trailing spaces included (its case
+  variants show the first spelling in row order: see text-calculated-case-first).
 source: powerbi
 reference: Power BI Desktop, query tool, made-up data (import tables TxtCase2 and TxtCase3 in Test Landing, rows from M #table, model calculated column C)
 powerbi_version: Analysis Services engine 17.0.97.16
