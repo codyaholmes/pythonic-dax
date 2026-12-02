@@ -29,8 +29,11 @@ model.evaluate(SUMMARIZECOLUMNS(Product["Color"], {"Total": total, "Share": shar
 * [Using a model with Streamlit](docs/streamlit.md): building the model once, slicers
   as filters, preparing query results for charts and tables, and formatting values as
   Power BI does.
-* [What's left out](docs/scope.md): Power BI features that are out of scope, set aside
-  or in progress, and known limits.
+* [Visual calculations](docs/visual-calculations.md): running sums, moving averages,
+  previous and next values and percent of parent on a query's result grid, with Power
+  BI's levels, sort, reset and BLANK rules.
+* [What's left out](docs/scope.md): Power BI features that are out of scope or set aside,
+  and known limits.
 
 ## Status
 
@@ -350,6 +353,39 @@ model.evaluate_dax('EVALUATE SUMMARIZECOLUMNS(Product[Color], "Sales", [Sales Am
 * **Refused rather than guessed:** STDEV, VAR and PRODUCT of Currency (Power BI rounds
   them its own way), MEDIANX and PERCENTILEX of expressions that are BLANK for some rows,
   PATH over text IDs, and FIRSTNONBLANK inside a row context.
+
+**Phase 12 (visual calculations) is built.** `visual_calc` adds Power BI visual
+calculations to a query's result grid, after the query and without touching filter
+context:
+
+```python
+grid = model.evaluate(
+    SUMMARIZECOLUMNS(
+        ROLLUPADDISSUBTOTAL(Geo["Region"], "IsRegionTotal", Date["Year"], "IsYearTotal"),
+        {"Sales": total},
+    )
+)
+pdax.visual_calc(
+    grid,
+    {
+        "Running": "RUNNINGSUM([Sales], HIGHESTPARENT)",
+        "% of parent": "DIVIDE([Sales], COLLAPSE([Sales], ROWS))",
+    },
+    rows=[(Geo["Region"], "IsRegionTotal"), (Date["Year"], "IsYearTotal")],
+)
+```
+
+* **Functions:** `RUNNINGSUM`, `MOVINGAVERAGE`, `PREVIOUS`, `NEXT`, `FIRST`, `LAST`,
+  `COLLAPSE` and `COLLAPSEALL`, along the rows axis, with their axis, blanks and reset
+  arguments. Formulas are DAX text, expressions or `lambda v: ...` functions of the
+  grid's columns, mixed freely with scalar functions such as `DIVIDE` and `IF`.
+* **Power BI's rules,** measured in Desktop: each level (detail rows, each subtotal
+  level, the grand total) runs on its own, sorted flat by the visual's sort with ties
+  broken by the rows columns; reset levels, BLANK ordering and COLLAPSE on the real
+  subtotal rows all follow Power BI. See the [guide](docs/visual-calculations.md).
+* **Refused rather than guessed:** the COLUMNS axis, subtotals for only some levels,
+  `RANGE`, `LOOKUP`, `ISATLEVEL`, `EXPAND`, and aggregations or `CALCULATE` inside a
+  visual calculation.
 
 **Format strings for Streamlit.** `streamlit_format` turns a DAX format string into the
 format string Streamlit takes, and `streamlit_values` prepares the values so Streamlit

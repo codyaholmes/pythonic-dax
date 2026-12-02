@@ -1,0 +1,88 @@
+# Power BI query:
+#   DEFINE
+#     TABLE '__V' = SUMMARIZECOLUMNS(ROLLUPADDISSUBTOTAL(VcData[Region], "T1", VcData[Year], "T2", VcData[Mon], "T3"), "Amt", SUM(VcData[Amt]), "Qty", SUM(VcData[Qty]), "Cnt", DISTINCTCOUNT(VcData[Mon]))
+#       WITH VISUAL SHAPE
+#         AXIS rows
+#           GROUP [Region] TOTAL [T1]
+#           GROUP [Year] TOTAL [T2]
+#           GROUP [Mon] TOTAL [T3]
+#           ORDER BY [Region] ASC, [Year] ASC, [Mon] ASC
+#         DENSIFY "IsDensifiedRow"
+#     COLUMN '__V'[MA2] = MOVINGAVERAGE([Qty], 2)
+#     COLUMN '__V'[MA3x] = MOVINGAVERAGE([Qty], 3, FALSE)
+#     COLUMN '__V'[MA2H] = MOVINGAVERAGE([Amt], 2, TRUE, ROWS, HIGHESTPARENT)
+#     COLUMN '__V'[Coll] = COLLAPSE([Cnt], ROWS)
+#     COLUMN '__V'[Coll2] = COLLAPSE([Cnt], ROWS, 2)
+#     COLUMN '__V'[CollAll] = COLLAPSEALL([Cnt], ROWS)
+#     COLUMN '__V'[Pct] = DIVIDE([Amt], COLLAPSE([Amt], ROWS))
+#     COLUMN '__V'[Expr] = COLLAPSE([Amt] * 2 + [Qty], ROWS) - PREVIOUS([Qty])
+#   EVALUATE '__V'
+id: visual-movingaverage-collapse
+description: MOVINGAVERAGE averages the numbers in its window (BLANK is skipped, and an empty window is
+  BLANK), with or without the current row. COLLAPSE gives the expression's value on the parent row (or
+  N levels up), the row itself at the top; COLLAPSEALL gives the grand total. A non-additive measure (DISTINCTCOUNT)
+  shows COLLAPSE reads the real subtotal rows. Percent of parent is DIVIDE([Amt], COLLAPSE([Amt], ROWS)).
+source: powerbi
+reference: 'Power BI Desktop, DAX query view: a WITH VISUAL SHAPE query (as Performance Analyzer shows
+  for a visual with visual calculations) on made-up table VcData in Test Landing'
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    VcData:
+      columns: {Region: string, Year: integer, Mon: integer, Amt: decimal, Qty: integer}
+      rows:
+      - [East, 2023, 1, 10.0, 1]
+      - [East, 2023, 2, 20.0, null]
+      - [East, 2023, 3, null, 3]
+      - [East, 2024, 1, 30.0, 2]
+      - [West, 2023, 1, 5.0, 1]
+      - [West, 2023, 3, 15.0, 2]
+      - [West, 2024, 2, 25.0, null]
+      - [West, 2024, 3, -5.0, 1]
+      - [null, 2024, 1, 7.0, 1]
+      - [North, 2024, 2, 40.0, 4]
+python: |
+  grid = model.evaluate(SUMMARIZECOLUMNS(
+      ROLLUPADDISSUBTOTAL(VcData["Region"], "T1", VcData["Year"], "T2", VcData["Mon"], "T3"),
+      {"Amt": SUM(VcData["Amt"]), "Qty": SUM(VcData["Qty"]), "Cnt": DISTINCTCOUNT(VcData["Mon"])},
+  ))
+  rows = [(VcData["Region"], "T1"), (VcData["Year"], "T2"), (VcData["Mon"], "T3")]
+  result = visual_calc(grid, {
+      "MA2": "MOVINGAVERAGE([Qty], 2)",
+      "MA3x": lambda v: MOVINGAVERAGE(v["Qty"], 3, False),
+      "MA2H": "MOVINGAVERAGE([Amt], 2, TRUE, ROWS, HIGHESTPARENT)",
+      "Coll": "COLLAPSE([Cnt], ROWS)",
+      "Coll2": lambda v: COLLAPSE(v["Cnt"], ROWS, 2),
+      "CollAll": "COLLAPSEALL([Cnt], ROWS)",
+      "Pct": lambda v: DIVIDE(v["Amt"], COLLAPSE(v["Amt"], ROWS)),
+      "Expr": "COLLAPSE([Amt] * 2 + [Qty], ROWS) - PREVIOUS([Qty])",
+  }, rows=rows)
+expected:
+  ordered: false
+  columns: {'VcData[Region]': string, 'VcData[Year]': integer, 'VcData[Mon]': integer, '[T1]': boolean,
+    '[T2]': boolean, '[T3]': boolean, '[Amt]': decimal, '[Qty]': integer, '[Cnt]': integer, '[MA2]': decimal,
+    '[MA3x]': decimal, '[MA2H]': decimal, '[Coll]': integer, '[Coll2]': integer, '[CollAll]': integer,
+    '[Pct]': decimal, '[Expr]': decimal}
+  rows:
+  - [null, null, null, true, true, true, 147.0, 15, 3, 15.0, null, 147.0, 3, 3, 3, 1.0, 309.0]
+  - [East, null, null, false, true, true, 60.0, 6, 3, 3.5, 1.0, 60.0, 3, 3, 3, 0.408163265306122, 308.0]
+  - [West, null, null, false, true, true, 40.0, 4, 3, 4.0, 3.66666666666667, 40.0, 3, 3, 3, 0.272108843537415,
+    305.0]
+  - [null, null, null, false, true, true, 7.0, 1, 1, 1.0, null, 7.0, 3, 3, 3, 0.0476190476190476, 309.0]
+  - [North, null, null, false, true, true, 40.0, 4, 1, 5.0, 3.5, 40.0, 3, 3, 3, 0.272108843537415, 303.0]
+  - [East, 2023, null, false, false, true, 30.0, 4, 3, 2.5, 1.0, 30.0, 3, 3, 3, 0.5, 125.0]
+  - [West, 2023, null, false, false, true, 20.0, 3, 2, 3.5, 3.33333333333333, 20.0, 3, 3, 3, 0.5, 80.0]
+  - [null, 2024, null, false, false, true, 7.0, 1, 1, 1.0, null, 7.0, 1, 3, 3, 1.0, 15.0]
+  - [East, 2024, null, false, false, true, 30.0, 2, 1, 3.0, 2.5, 30.0, 3, 3, 3, 0.5, 122.0]
+  - [West, 2024, null, false, false, true, 20.0, 1, 2, 2.0, 3.0, 20.0, 3, 3, 3, 0.5, 81.0]
+  - [North, 2024, null, false, false, true, 40.0, 4, 1, 3.0, 2.33333333333333, 40.0, 1, 3, 3, 1.0, 82.0]
+  - [East, 2023, 1, false, false, false, 10.0, 1, 1, 1.0, 1.0, 10.0, 3, 3, 3, 0.333333333333333, 63.0]
+  - [West, 2023, 1, false, false, false, 5.0, 1, 1, 2.5, 3.0, 5.0, 2, 3, 3, 0.25, 39.0]
+  - [null, 2024, 1, false, false, false, 7.0, 1, 1, 1.0, null, 7.0, 1, 1, 3, 1.0, 15.0]
+  - [East, 2024, 1, false, false, false, 30.0, 2, 1, 2.5, 2.0, 30.0, 1, 3, 3, 1.0, 59.0]
+  - [East, 2023, 2, false, false, false, 20.0, null, 1, 1.0, 1.0, 15.0, 3, 3, 3, 0.666666666666667, 63.0]
+  - [West, 2024, 2, false, false, false, 25.0, null, 1, 2.0, 2.33333333333333, 20.0, 2, 3, 3, 1.25, 39.0]
+  - [North, 2024, 2, false, false, false, 40.0, 4, 1, 3.0, 2.5, 40.0, 1, 1, 3, 1.0, 82.0]
+  - [West, 2023, 3, false, false, false, 15.0, 2, 1, 1.5, 2.33333333333333, 10.0, 2, 3, 3, 0.75, 42.0]
+  - [West, 2024, 3, false, false, false, -5.0, 1, 1, 1.0, 1.5, 10.0, 2, 3, 3, -0.25, 41.0]
+  - [East, 2023, 3, false, false, false, null, 3, 1, 3.0, 1.0, 20.0, 3, 3, 3, null, 64.0]

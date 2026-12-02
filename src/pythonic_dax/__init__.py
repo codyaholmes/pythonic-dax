@@ -17,6 +17,10 @@ from ._functions import *  # noqa: F403
 from ._functions import __all__ as _function_names
 from ._special import *  # noqa: F403
 from ._special import __all__ as _special_names
+from ._visual import *  # noqa: F403
+from ._visual import FIRST as FIRST
+from ._visual import LAST as LAST
+from ._visual import __all__ as _visual_names
 from .errors import DaxError, ModelError, NotSupportedError
 from .expr import VAR, Expr, Keyword, ModifierExpr, TableExpr
 from .importing import from_bim, from_tmdl
@@ -57,14 +61,18 @@ BOOLEAN = Keyword("BOOLEAN")
 DATETIME = Keyword("DATETIME")
 REL = Keyword("REL")
 DEFAULT = Keyword("DEFAULT")
-FIRST = Keyword("FIRST")
-LAST = Keyword("LAST")
 TEXT = Keyword("TEXT")
+# Visual calculation keywords. FIRST and LAST are both keywords and functions.
+ROWS = Keyword("ROWS")
+COLUMNS = Keyword("COLUMNS")
+HIGHESTPARENT = Keyword("HIGHESTPARENT")
+LOWESTPARENT = Keyword("LOWESTPARENT")
 
 _KEYWORD_NAMES = [
-    "ASC", "BOOLEAN", "BOTH", "DATETIME", "DEFAULT", "DENSE", "DESC", "DOUBLE", "FIRST",
-    "INTEGER", "LAST", "NONE", "ONEWAY", "ONEWAY_LEFTFILTERSRIGHT",
-    "ONEWAY_RIGHTFILTERSLEFT", "REL", "SKIP", "STRING", "TEXT", "WEEK",
+    "ASC", "BOOLEAN", "BOTH", "COLUMNS", "DATETIME", "DEFAULT", "DENSE", "DESC", "DOUBLE",
+    "FIRST", "HIGHESTPARENT", "INTEGER", "LAST", "LOWESTPARENT", "NONE", "ONEWAY",
+    "ONEWAY_LEFTFILTERSRIGHT", "ONEWAY_RIGHTFILTERSLEFT", "REL", "ROWS", "SKIP", "STRING",
+    "TEXT", "WEEK",
 ]  # fmt: skip
 
 __all__ = [
@@ -96,5 +104,6 @@ __all__ = [
     "streamlit_values",
     *_function_names,
     *_special_names,
+    *_visual_names,
     *_KEYWORD_NAMES,
 ]

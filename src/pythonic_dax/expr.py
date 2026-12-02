@@ -677,7 +677,7 @@ KEYWORDS = frozenset(
         "ONEWAY_RIGHTFILTERSLEFT", "DAY", "WEEK", "MONTH", "QUARTER", "YEAR", "HOUR",
         "MINUTE", "SECOND", "SKIP", "DENSE", "INTEGER", "DOUBLE", "STRING", "BOOLEAN",
         "CURRENCY", "DATETIME", "ABS", "REL", "DEFAULT", "FIRST", "LAST", "KEEP",
-        "PARTITIONS",
+        "PARTITIONS", "ROWS", "COLUMNS", "HIGHESTPARENT", "LOWESTPARENT",
     }
 )  # fmt: skip
 

@@ -26,12 +26,6 @@ These could come back later if a report needs them.
 | Calculation groups and `SELECTEDMEASURE` | Pushed out. `SELECTEDMEASURE` and its family raise `NotSupportedError` in DAX text, and importing a model with a calculation group raises it too (skip that table with `skip_tables`). |
 | Row-level security, `USERPRINCIPALNAME`, `USERNAME` | On the backburner. Imported roles are listed in the import notes but not applied, so queries see all rows. Handle access in the app, for example by adding a filter on the user's rows to every query. |
 
-## In progress
-
-| Feature | Status |
-|---|---|
-| Visual calculations | Being designed: how they would run over query results and report visuals. |
-
 ## Known limits
 
 | Area | Where it stands |
