@@ -48,6 +48,11 @@ class Spec:
     numeric_column: bool = False  # DAX refuses Text and True/False columns here
 
     @property
+    def python_name(self) -> str:
+        """The Python function's name: STDEV.S is STDEV_S."""
+        return self.name.replace(".", "_")
+
+    @property
     def signature(self) -> str:
         """The signature as the DAX reference writes it."""
         text = ""
@@ -513,6 +518,113 @@ _TABLE: dict[str, tuple[str, str, TypeRule, str] | tuple[str, str, TypeRule, str
         "The value at the last date of the year.",
     ),
 }
+
+# --- common functions added after the plan's phases (Phase 11) ---
+_TABLE.update(
+    {
+        "MEDIAN": ("column:C", "S", None, "The median of the numbers in a column.", True),
+        "MEDIANX": ("table:T, expression:S", "S", None, "The median of an expression."),
+        "PERCENTILE.INC": (
+            "column:C, k:S",
+            "S",
+            None,
+            "The k-th percentile of a column, k from 0 to 1 inclusive.",
+            True,
+        ),
+        "PERCENTILE.EXC": (
+            "column:C, k:S",
+            "S",
+            None,
+            "The k-th percentile of a column, k from 0 to 1 exclusive.",
+            True,
+        ),
+        "PERCENTILEX.INC": (
+            "table:T, expression:S, k:S",
+            "S",
+            None,
+            "The k-th percentile of an expression, k from 0 to 1 inclusive.",
+        ),
+        "PERCENTILEX.EXC": (
+            "table:T, expression:S, k:S",
+            "S",
+            None,
+            "The k-th percentile of an expression, k from 0 to 1 exclusive.",
+        ),
+        "STDEV.S": ("column:C", "S", D_, "The standard deviation of a sample.", True),
+        "STDEV.P": ("column:C", "S", D_, "The standard deviation of a population.", True),
+        "STDEVX.S": ("table:T, expression:S", "S", D_, "The sample standard deviation."),
+        "STDEVX.P": ("table:T, expression:S", "S", D_, "The population standard deviation."),
+        "VAR.S": ("column:C", "S", D_, "The variance of a sample.", True),
+        "VAR.P": ("column:C", "S", D_, "The variance of a population.", True),
+        "VARX.S": ("table:T, expression:S", "S", D_, "The sample variance of an expression."),
+        "VARX.P": ("table:T, expression:S", "S", D_, "The population variance."),
+        "PRODUCT": ("column:C", "S", D_, "Multiplies the numbers in a column.", True),
+        "FIRSTNONBLANK": (
+            "column:C, expression:S",
+            "T",
+            None,
+            "The first value of the column for which the expression isn't BLANK.",
+        ),
+        "LASTNONBLANK": (
+            "column:C, expression:S",
+            "T",
+            None,
+            "The last value of the column for which the expression isn't BLANK.",
+        ),
+        "FIRSTNONBLANKVALUE": (
+            "column:C, expression:S",
+            "S",
+            None,
+            "The expression's first non-BLANK value, in the order of the column.",
+        ),
+        "LASTNONBLANKVALUE": (
+            "column:C, expression:S",
+            "S",
+            None,
+            "The expression's last non-BLANK value, in the order of the column.",
+        ),
+        "PATH": (
+            "id_columnName:C, parent_columnName:C",
+            "S",
+            S_,
+            "The IDs of a row's parents, from the top, separated by |.",
+        ),
+        "PATHLENGTH": ("path:S", "S", INT_, "The number of items in a path."),
+        "PATHITEM": (
+            "path:S, position:S, type:K(TEXT|INTEGER)?",
+            "S",
+            None,
+            "The item at a position of a path, counting from the left.",
+        ),
+        "PATHITEMREVERSE": (
+            "path:S, position:S, type:K(TEXT|INTEGER)?",
+            "S",
+            None,
+            "The item at a position of a path, counting from the right.",
+        ),
+        "PATHCONTAINS": ("path:S, item:S", "S", B, "TRUE when the path contains the item."),
+        "UNICHAR": ("number:S", "S", S_, "The character with a Unicode number."),
+        "UNICODE": ("text:S", "S", INT_, "The Unicode number of the first character."),
+        "COMBINEVALUES": (
+            "delimiter:S, expression:S+",
+            "S",
+            S_,
+            "Joins values into text with a delimiter.",
+        ),
+        "ERROR": ("text:S", "S", None, "Raises an error with a message."),
+        "PI": ("", "S", D_, "The number pi."),
+        "ISEVEN": ("number:S", "S", B, "TRUE when the number is even."),
+        "ISODD": ("number:S", "S", B, "TRUE when the number is odd."),
+        "UTCNOW": ("", "S", DT, "The current date and time in UTC."),
+        "UTCTODAY": ("", "S", DT, "Today's date in UTC."),
+        "NETWORKDAYS": (
+            "start_date:S, end_date:S, weekend:S?, holidays:T?",
+            "S",
+            INT_,
+            "The number of whole workdays between two dates, both included.",
+        ),
+    }
+)
 
 SPECS: dict[str, Spec] = {
     name: Spec(

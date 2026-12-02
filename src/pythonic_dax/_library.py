@@ -901,6 +901,222 @@ def _now(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
     return dt.datetime.now().replace(microsecond=0)
 
 
+def _utcnow(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+    return dt.datetime.now(dt.UTC).replace(tzinfo=None, microsecond=0)
+
+
+def _utctoday(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+    today = dt.datetime.now(dt.UTC).date()
+    return dt.datetime(today.year, today.month, today.day)
+
+
+# Weekend codes as Excel and DAX number them: the weekdays (Monday 0) that are off.
+_WEEKENDS: dict[int, frozenset[int]] = {
+    **{code: frozenset({(code + 4) % 7, (code + 5) % 7}) for code in range(1, 8)},
+    **{code: frozenset({(code - 5) % 7}) for code in range(11, 18)},
+}
+
+
+def _networkdays(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+    fn = "NETWORKDAYS"
+    start = _date(ev.scalar(args[0], ctx), fn)
+    end = _date(ev.scalar(args[1], ctx), fn)
+    if end is None:
+        raise NotSupportedError(f"{fn} with a BLANK end date")
+    if start is None:
+        start = sc.BASE_DATE  # BLANK is day 0, 30 December 1899
+    code = _arg(ev, args, 2, ctx) if _given(args, 2) else 1
+    if isinstance(code, bool) or not isinstance(code, int) or code not in _WEEKENDS:
+        raise NotSupportedError(f"{fn} with weekend {code!r}")
+    weekend = _WEEKENDS[code]
+    holidays: set[dt.date] = set()
+    if _given(args, 3):
+        table = ev.table(args[3], ctx)
+        for row in ev.to_frame(table).rows if not isinstance(table, Frame) else table.rows:
+            if len(row) != 1:
+                raise NotSupportedError(f"{fn} with a holidays table of several columns")
+            holiday = _date(row[0], fn)
+            if holiday is not None:
+                holidays.add(holiday.date())
+    first, last = start.date(), end.date()
+    sign = 1
+    if first > last:
+        first, last, sign = last, first, -1
+    count = 0
+    day = first
+    while day <= last:
+        if day.weekday() not in weekend and day not in holidays:
+            count += 1
+        day += dt.timedelta(days=1)
+    return sign * count
+
+
+# --- text, path and other functions added in Phase 11 -----------------------------------
+
+
+def _half_away(x: int | float | Decimal) -> int:
+    """Rounds half away from zero, as UNICHAR, ISEVEN and ISODD do (ISODD(4.5) is TRUE)."""
+    with localcontext(_DECIMALS):
+        return int(_dec(x).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def _unichar(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+    number = _number(ev.scalar(args[0], ctx), "UNICHAR")
+    if number is None:
+        return None
+    code = _half_away(number)
+    if code < 1 or code > 0x10FFFF:
+        raise CalculationError(
+            "An argument of function 'UNICHAR' has the wrong data type or the result is too "
+            "large or too small."
+        )
+    if 0xD800 <= code <= 0xDFFF:
+        raise NotSupportedError("UNICHAR of a surrogate code")
+    return chr(code)
+
+
+def _unicode(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+    value = ev.scalar(args[0], ctx)
+    if value is not None and not isinstance(value, str):
+        raise NotSupportedError(f"UNICODE of a {_kind(value)} value")
+    if not value:
+        return None
+    return ord(value[0])
+
+
+def _combinevalues(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+    delimiter = ev.scalar(args[0], ctx)
+    if not isinstance(delimiter, str):
+        raise NotSupportedError("COMBINEVALUES with a delimiter that isn't text")
+    if len(args) < 3:
+        raise DaxError("COMBINEVALUES needs at least two values to join.")
+    return delimiter.join(_format.to_text(ev.scalar(a, ctx)) for a in args[1:])
+
+
+def _error(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+    text = ev.scalar(args[0], ctx)
+    if not isinstance(text, str):
+        raise NotSupportedError("ERROR with a message that isn't text")
+    raise CalculationError(text)
+
+
+def _pi(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+    return math.pi
+
+
+def _parity(odd: bool) -> Callable[..., Value]:
+    fn = "ISODD" if odd else "ISEVEN"
+
+    def handler(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+        value = ev.scalar(args[0], ctx)
+        if isinstance(value, str):
+            value = parse_number(value)
+        number = _number(value, fn)
+        whole = 0 if number is None else _half_away(number)
+        return (whole % 2 == 1) == odd
+
+    return handler
+
+
+def _path(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+    """PATH: the row's ID and its parents' IDs, from the top, joined by |. The whole table
+    is read, whatever the filters."""
+    id_col, parent_col = args
+    if not (is_column(id_col) and is_column(parent_col)) or id_col.table is not parent_col.table:
+        raise DaxError("PATH needs an ID column and a parent column of the same table.")
+    if id_col.data_type is not DaxType.INTEGER or parent_col.data_type is not DaxType.INTEGER:
+        raise NotSupportedError("PATH over columns that aren't Whole Numbers")
+    if ctx.filters.filters:
+        raise NotSupportedError("PATH with filters in the context")
+    table = id_col.table
+    rows = [r for r in reversed(ctx.rows) if getattr(r, "table", None) is table]
+    if not rows:
+        raise NotSupportedError("PATH outside a row context on its table")
+    frame = ev.storage.ext(table)
+    real = ev.storage.real_rows(table)
+    ids = frame[id_col.name].filter(real).to_list()
+    parents = frame[parent_col.name].filter(real).to_list()
+    if len(set(ids)) != len(ids):
+        raise NotSupportedError("PATH over an ID column with duplicate values")
+    parent_of = dict(zip(ids, parents, strict=True))
+    for parent in parents:
+        if parent is not None and parent not in parent_of:
+            raise DaxError(
+                f"The value '{parent}' in '{table.name}'[{parent_col.name}] must also exist in "
+                f"'{table.name}'[{id_col.name}]. Please add the missing data and try again."
+            )
+    start = frame[id_col.name][rows[0].index]
+    if start is None:
+        raise NotSupportedError("PATH of a row with a BLANK ID")
+    chain = [start]
+    seen = {start}
+    while (parent := parent_of[chain[-1]]) is not None:
+        chain.append(parent)
+        if parent in seen:
+            loop = "|".join(str(v) for v in chain[chain.index(parent) :])
+            raise DaxError(
+                f"The PATH function has found the following loop '{loop}' in columns "
+                f"'{table.name}'[{id_col.name}] and '{table.name}'[{parent_col.name}]."
+            )
+        seen.add(parent)
+    return "|".join(str(v) for v in reversed(chain))
+
+
+def _path_text(value: Value, fn: str) -> str | None:
+    if value is not None and not isinstance(value, str):
+        raise NotSupportedError(f"{fn} of a {_kind(value)} path")
+    return value
+
+
+def _pathlength(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+    path = _path_text(ev.scalar(args[0], ctx), "PATHLENGTH")
+    return None if path is None else len(path.split("|"))
+
+
+def _pathitem(reverse: bool) -> Callable[..., Value]:
+    fn = "PATHITEMREVERSE" if reverse else "PATHITEM"
+
+    def handler(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+        path = _path_text(ev.scalar(args[0], ctx), fn)
+        position = _number(ev.scalar(args[1], ctx), fn)
+        as_integer = _given(args, 2) and args[2].name == "INTEGER"
+        if path is None:
+            raise NotSupportedError(f"{fn} of a BLANK path")
+        if position is None:
+            raise NotSupportedError(f"{fn} with a BLANK position")
+        index = _half_away(position)
+        items = path.split("|")
+        if index < 1 or index > len(items):
+            return None
+        item = items[-index] if reverse else items[index - 1]
+        if not as_integer:
+            return item
+        if not re.fullmatch(r"-?\d+", item):
+            raise NotSupportedError(f"{fn} of an item that isn't a whole number, as INTEGER")
+        return sc.check_int(int(item))
+
+    return handler
+
+
+def _pathcontains(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
+    path = _path_text(ev.scalar(args[0], ctx), "PATHCONTAINS")
+    item = ev.scalar(args[1], ctx)
+    if path is None:
+        raise NotSupportedError("PATHCONTAINS of a BLANK path")
+    if item is None:
+        return False
+    if isinstance(item, float | Decimal | dt.datetime | bool):
+        raise NotSupportedError(f"PATHCONTAINS of a {_kind(item)} item")
+    wanted = str(item).casefold()
+    return any(part.casefold() == wanted for part in path.split("|"))
+
+
+def _pathitem_type(args: list[Any]) -> StaticType:
+    if len(args) > 2 and not isinstance(args[2], _Omitted) and args[2].name == "INTEGER":
+        return DaxType.INTEGER
+    return DaxType.STRING
+
+
 # --- INFO.VIEW functions ------------------------------------------------------------------
 
 S, N, B = DaxType.STRING, DaxType.INTEGER, DaxType.BOOLEAN
@@ -1146,6 +1362,21 @@ SCALAR: dict[str, Callable[..., Value]] = {
     "EDATE": _edate,
     "EOMONTH": _eomonth,
     "DATEDIFF": _datediff,
+    "UTCNOW": _utcnow,
+    "UTCTODAY": _utctoday,
+    "NETWORKDAYS": _networkdays,
+    "UNICHAR": _unichar,
+    "UNICODE": _unicode,
+    "COMBINEVALUES": _combinevalues,
+    "ERROR": _error,
+    "PI": _pi,
+    "ISEVEN": _parity(odd=False),
+    "ISODD": _parity(odd=True),
+    "PATH": _path,
+    "PATHLENGTH": _pathlength,
+    "PATHITEM": _pathitem(reverse=False),
+    "PATHITEMREVERSE": _pathitem(reverse=True),
+    "PATHCONTAINS": _pathcontains,
 }
 
 TABLES: dict[str, Callable[..., TableValue]] = {
@@ -1172,4 +1403,9 @@ TYPES: dict[str, Callable[[list[Any]], StaticType]] = {
     "SEARCH": _finder_type,
     "FIND": _finder_type,
     "CONVERT": _convert_type,
+    "PATHITEM": _pathitem_type,
+    "PATHITEMREVERSE": _pathitem_type,
+    "ERROR": lambda args: BLANK_TYPE,
+    "FIRSTNONBLANKVALUE": lambda args: infer_type(args[1]),
+    "LASTNONBLANKVALUE": lambda args: infer_type(args[1]),
 }

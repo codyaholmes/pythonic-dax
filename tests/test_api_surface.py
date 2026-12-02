@@ -10,7 +10,8 @@ import pythonic_dax as pdax
 
 
 def test_every_planned_function_is_exported() -> None:
-    missing = [name for name in pdax.PLANNED if name not in pdax.__all__]
+    # DAX names with dots are spelled with underscores in Python: STDEV.S is STDEV_S.
+    missing = [name for name in pdax.PLANNED if name.replace(".", "_") not in pdax.__all__]
     assert missing == []
 
 

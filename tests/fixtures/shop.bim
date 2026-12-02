@@ -297,8 +297,8 @@
             ]
           },
           {
-            "name": "Median Qty",
-            "expression": "PERCENTILE.INC(Sales[Qty], 0.5)"
+            "name": "Geo Mean Qty",
+            "expression": "GEOMEAN(Sales[Qty])"
           },
           {
             "name": "Units",

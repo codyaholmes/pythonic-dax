@@ -675,7 +675,7 @@ shop = pdax.from_tmdl(
             }
         ),
     },
-    overrides={"Median Qty": "AVERAGE(Sales[Qty])"},
+    overrides={"Geo Mean Qty": "AVERAGE(Sales[Qty])"},
 )
 assert shop.value("Total Sales") == 37.5  # 1 x 10 + 2 x 5.5 + 3 x 5.5
 ```
@@ -693,7 +693,7 @@ assert shop.value("Total Sales") == 37.5  # 1 x 10 + 2 x 5.5 + 3 x 5.5
   the column names.
 * **`overrides`** replaces a measure (by name), a calculated column (`"Table[Column]"`)
   or a calculated table with Python or other DAX text. Here it replaces a measure that
-  uses `PERCENTILE.INC`, which the engine doesn't evaluate.
+  uses `GEOMEAN`, which the engine doesn't evaluate.
 * **`skip_tables`** leaves tables out, with their relationships. **`culture`** picks a
   translation, such as `"es-ES"`, whose captions become display names.
 * **`measures=False`** leaves out the measures, so you can write your own on the

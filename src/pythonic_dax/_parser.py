@@ -740,6 +740,7 @@ _YEAR_END_THIRD = {"TOTALYTD", "OPENINGBALANCEYEAR", "CLOSINGBALANCEYEAR"}
 def _function(name: str) -> Any:
     import pythonic_dax
 
+    name = name.replace(".", "_")  # STDEV.S is STDEV_S in Python
     if name not in pythonic_dax.__all__:
         return None
     fn = getattr(pythonic_dax, name)

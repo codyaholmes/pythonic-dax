@@ -1,0 +1,73 @@
+id: statistics-spread-product
+description: >-
+  STDEV, VAR and their X versions skip BLANK values (VARX.S over Qty sees 1, 2, 4, 1). One value gives 0 for the population versions and NaN (-nan(ind)) for the sample ones; no values give BLANK. PRODUCT multiplies the non-BLANK values and returns a decimal number.
+source: powerbi
+reference: Power BI Desktop, query tool, made-up data (tables Product, Sales and Prices in Test Landing)
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    Product:
+      columns: {ProductKey: integer, Color: string}
+      rows:
+      - [1, Red]
+      - [2, Green]
+      - [3, Blue]
+      - [4, null]
+    Sales:
+      columns: {SaleID: integer, ProductKey: integer, Amount: decimal, Qty: integer}
+      rows:
+      - [1, 1, 10.0, 1]
+      - [2, 1, 5.5, 2]
+      - [3, 2, 7.25, null]
+      - [4, 9, 100.0, 4]
+      - [5, null, 1.0, 1]
+    Prices:
+      columns: {Item: string, Price: currency, Qty: integer, Rate: decimal}
+      rows:
+      - [A, 1.5, 2, 0.5]
+      - [B, 2.25, 3, 1.25]
+      - [C, 1.0, null, 3.0]
+  relationships:
+  - from: Sales[ProductKey]
+    to: Product[ProductKey]
+python: |
+  result = model.evaluate(ROW(
+      "sd_s", STDEV_S(Sales["Amount"]),
+      "sd_p", STDEV_P(Sales["Amount"]),
+      "v_s", VAR_S(Sales["Qty"]),
+      "v_p", VAR_P(Sales["Qty"]),
+      "sdx_s", STDEVX_S(Sales, Sales["Qty"]),
+      "sdx_p", STDEVX_P(Sales, Sales["Qty"]),
+      "vx_s", VARX_S(Sales, Sales["Qty"]),
+      "vx_p", VARX_P(Sales, Sales["Amount"]),
+      "prod", PRODUCT(Sales["Qty"]),
+      "prod_amt", PRODUCT(Sales["Amount"]),
+      "prod_rate", PRODUCT(Prices["Rate"]),
+      "one_p", CALCULATE(STDEV_P(Sales["Amount"]), Sales["SaleID"] == 1),
+      "one_s", CALCULATE(STDEV_S(Sales["Amount"]), Sales["SaleID"] == 1).concat(""),
+      "one_vs", CALCULATE(VAR_S(Sales["Amount"]), Sales["SaleID"] == 1).concat(""),
+      "none", CALCULATE(VAR_P(Sales["Amount"]), Sales["SaleID"] == 99),
+  ))
+dax: |
+  EVALUATE
+      ROW("sd_s", STDEV.S(Sales[Amount]), "sd_p", STDEV.P(Sales[Amount]), "v_s", VAR.S(Sales[Qty]), "v_p", VAR.P(Sales[Qty]), "sdx_s", STDEVX.S(Sales, Sales[Qty]), "sdx_p", STDEVX.P(Sales, Sales[Qty]), "vx_s", VARX.S(Sales, Sales[Qty]), "vx_p", VARX.P(Sales, Sales[Amount]), "prod", PRODUCT(Sales[Qty]), "prod_amt", PRODUCT(Sales[Amount]), "prod_rate", PRODUCT(Prices[Rate]), "one_p", CALCULATE(STDEV.P(Sales[Amount]), Sales[SaleID] = 1), "one_s", CALCULATE(STDEV.S(Sales[Amount]), Sales[SaleID] = 1) & "", "one_vs", CALCULATE(VAR.S(Sales[Amount]), Sales[SaleID] = 1) & "", "none", CALCULATE(VAR.P(Sales[Amount]), Sales[SaleID] = 99))
+expected:
+  ordered: false
+  columns:
+    '[sd_s]': decimal
+    '[sd_p]': decimal
+    '[v_s]': decimal
+    '[v_p]': decimal
+    '[sdx_s]': decimal
+    '[sdx_p]': decimal
+    '[vx_s]': decimal
+    '[vx_p]': decimal
+    '[prod]': decimal
+    '[prod_amt]': decimal
+    '[prod_rate]': decimal
+    '[one_p]': decimal
+    '[one_s]': string
+    '[one_vs]': string
+    '[none]': decimal
+  rows:
+  - [42.19300889957956, 37.7385744298854, 2.0, 1.5, 1.4142135623730951, 1.224744871391589, 2.0, 1424.2, 7.999999999999998, 39875.00000000001, 1.8750000000000004, 0.0, "-nan(ind)", "-nan(ind)", null]

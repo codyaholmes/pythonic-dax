@@ -1,0 +1,73 @@
+id: statistics-median-percentile
+description: >-
+  MEDIAN and PERCENTILE skip BLANK values and interpolate the way Excel does (INC over N-1 gaps, EXC over N+1). Currency stays Currency, an empty column gives BLANK, and k = 0 and 1 give the smallest and largest values.
+source: powerbi
+reference: Power BI Desktop, query tool, made-up data (tables Product, Sales and Prices in Test Landing)
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    Product:
+      columns: {ProductKey: integer, Color: string}
+      rows:
+      - [1, Red]
+      - [2, Green]
+      - [3, Blue]
+      - [4, null]
+    Sales:
+      columns: {SaleID: integer, ProductKey: integer, Amount: decimal, Qty: integer}
+      rows:
+      - [1, 1, 10.0, 1]
+      - [2, 1, 5.5, 2]
+      - [3, 2, 7.25, null]
+      - [4, 9, 100.0, 4]
+      - [5, null, 1.0, 1]
+    Prices:
+      columns: {Item: string, Price: currency, Qty: integer, Rate: decimal}
+      rows:
+      - [A, 1.5, 2, 0.5]
+      - [B, 2.25, 3, 1.25]
+      - [C, 1.0, null, 3.0]
+  relationships:
+  - from: Sales[ProductKey]
+    to: Product[ProductKey]
+python: |
+  result = model.evaluate(ROW(
+      "med_amt", MEDIAN(Sales["Amount"]),
+      "med_qty", MEDIAN(Sales["Qty"]),
+      "med_price", MEDIAN(Prices["Price"]),
+      "p_inc", PERCENTILE_INC(Sales["Amount"], 0.3),
+      "p_exc", PERCENTILE_EXC(Sales["Amount"], 0.3),
+      "p_inc_q", PERCENTILE_INC(Sales["Qty"], 0.5),
+      "p_exc_q", PERCENTILE_EXC(Sales["Qty"], 0.25),
+      "p0", PERCENTILE_INC(Sales["Amount"], 0),
+      "p1", PERCENTILE_INC(Sales["Amount"], 1),
+      "pe_lo", PERCENTILE_EXC(Sales["Amount"], 0.2),
+      "pe_hi", PERCENTILE_EXC(Sales["Amount"], 0.8),
+      "medx", MEDIANX(Sales, Sales["Amount"] * 2),
+      "p_price", PERCENTILE_INC(Prices["Price"], 0.3),
+      "none", CALCULATE(MEDIAN(Sales["Amount"]), Sales["SaleID"] == 99),
+      "none_exc", CALCULATE(PERCENTILE_EXC(Sales["Amount"], 0.5), Sales["SaleID"] == 99),
+  ))
+dax: |
+  EVALUATE
+      ROW("med_amt", MEDIAN(Sales[Amount]), "med_qty", MEDIAN(Sales[Qty]), "med_price", MEDIAN(Prices[Price]), "p_inc", PERCENTILE.INC(Sales[Amount], 0.3), "p_exc", PERCENTILE.EXC(Sales[Amount], 0.3), "p_inc_q", PERCENTILE.INC(Sales[Qty], 0.5), "p_exc_q", PERCENTILE.EXC(Sales[Qty], 0.25), "p0", PERCENTILE.INC(Sales[Amount], 0), "p1", PERCENTILE.INC(Sales[Amount], 1), "pe_lo", PERCENTILE.EXC(Sales[Amount], 0.2), "pe_hi", PERCENTILE.EXC(Sales[Amount], 0.8), "medx", MEDIANX(Sales, Sales[Amount] * 2), "p_price", PERCENTILE.INC(Prices[Price], 0.3), "none", CALCULATE(MEDIAN(Sales[Amount]), Sales[SaleID] = 99), "none_exc", CALCULATE(PERCENTILE.EXC(Sales[Amount], 0.5), Sales[SaleID] = 99))
+expected:
+  ordered: false
+  columns:
+    '[med_amt]': decimal
+    '[med_qty]': decimal
+    '[med_price]': currency
+    '[p_inc]': decimal
+    '[p_exc]': decimal
+    '[p_inc_q]': decimal
+    '[p_exc_q]': integer
+    '[p0]': decimal
+    '[p1]': decimal
+    '[pe_lo]': decimal
+    '[pe_hi]': decimal
+    '[medx]': decimal
+    '[p_price]': currency
+    '[none]': decimal
+    '[none_exc]': decimal
+  rows:
+  - [7.25, 1.5, 1.5, 5.85, 4.6, 1.5, 1, 1.0, 100.0, 1.9000000000000008, 82.00000000000006, 14.5, 1.3, null, null]

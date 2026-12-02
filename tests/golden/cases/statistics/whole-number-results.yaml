@@ -1,0 +1,53 @@
+id: statistics-whole-number-results
+description: >-
+  On Whole Numbers, MEDIAN and PERCENTILE return a whole number when the result lands on a value or between two equal values, and a decimal number when they interpolate. Power BI types these columns as variants (TOJSON shows 3 and 1 versus 5.0 and 2.5).
+source: powerbi
+reference: Power BI Desktop, query tool, made-up data (tables Product, Sales and Prices in Test Landing)
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    Product:
+      columns: {ProductKey: integer, Color: string}
+      rows:
+      - [1, Red]
+      - [2, Green]
+      - [3, Blue]
+      - [4, null]
+    Sales:
+      columns: {SaleID: integer, ProductKey: integer, Amount: decimal, Qty: integer}
+      rows:
+      - [1, 1, 10.0, 1]
+      - [2, 1, 5.5, 2]
+      - [3, 2, 7.25, null]
+      - [4, 9, 100.0, 4]
+      - [5, null, 1.0, 1]
+    Prices:
+      columns: {Item: string, Price: currency, Qty: integer, Rate: decimal}
+      rows:
+      - [A, 1.5, 2, 0.5]
+      - [B, 2.25, 3, 1.25]
+      - [C, 1.0, null, 3.0]
+  relationships:
+  - from: Sales[ProductKey]
+    to: Product[ProductKey]
+python: |
+  result = model.evaluate(ROW(
+      "exact", MEDIAN(Sales["SaleID"]),
+      "between_equal", PERCENTILE_INC(Sales["Qty"], 0.25),
+      "landed", PERCENTILEX_EXC(Product, Product["ProductKey"], 0.4),
+      "interpolated", MEDIANX(Product, Product["ProductKey"] * 2),
+      "interpolated_x", PERCENTILEX_INC(Product, Product["ProductKey"], 0.5),
+  ))
+dax: |
+  EVALUATE
+      ROW("exact", MEDIAN(Sales[SaleID]), "between_equal", PERCENTILE.INC(Sales[Qty], 0.25), "landed", PERCENTILEX.EXC(Product, Product[ProductKey], 0.4), "interpolated", MEDIANX(Product, Product[ProductKey] * 2), "interpolated_x", PERCENTILEX.INC(Product, Product[ProductKey], 0.5))
+expected:
+  ordered: false
+  columns:
+    '[exact]': integer
+    '[between_equal]': integer
+    '[landed]': integer
+    '[interpolated]': decimal
+    '[interpolated_x]': decimal
+  rows:
+  - [3, 1, 2, 5.0, 2.5]

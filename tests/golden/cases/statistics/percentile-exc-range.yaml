@@ -1,0 +1,39 @@
+id: statistics-percentile-exc-range
+description: >-
+  PERCENTILE.EXC with k outside 1/(N+1) to N/(N+1) is an error (here N is 5 and k is 0.1), which IFERROR doesn't catch.
+source: powerbi
+reference: Power BI Desktop, query tool, made-up data (tables Product, Sales and Prices in Test Landing)
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    Product:
+      columns: {ProductKey: integer, Color: string}
+      rows:
+      - [1, Red]
+      - [2, Green]
+      - [3, Blue]
+      - [4, null]
+    Sales:
+      columns: {SaleID: integer, ProductKey: integer, Amount: decimal, Qty: integer}
+      rows:
+      - [1, 1, 10.0, 1]
+      - [2, 1, 5.5, 2]
+      - [3, 2, 7.25, null]
+      - [4, 9, 100.0, 4]
+      - [5, null, 1.0, 1]
+    Prices:
+      columns: {Item: string, Price: currency, Qty: integer, Rate: decimal}
+      rows:
+      - [A, 1.5, 2, 0.5]
+      - [B, 2.25, 3, 1.25]
+      - [C, 1.0, null, 3.0]
+  relationships:
+  - from: Sales[ProductKey]
+    to: Product[ProductKey]
+python: |
+  result = model.evaluate(ROW("p", PERCENTILE_EXC(Sales["Amount"], 0.1)))
+dax: |
+  EVALUATE
+      ROW("p", PERCENTILE.EXC(Sales[Amount], 0.1))
+expected:
+  error: {type: DaxError, message_matches: 'range 1/\(N\+1\)'}

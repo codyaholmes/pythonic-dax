@@ -1,0 +1,58 @@
+id: library-path-text
+description: >-
+  The PATH functions read any text split on |. PATHLENGTH of BLANK is BLANK but of "" is
+  1, empty items count, PATHITEM rounds its position (1.6 is 2) and gives BLANK below 1,
+  spaces are kept, and PATHCONTAINS ignores case, finds "" but never BLANK.
+source: powerbi
+reference: Power BI Desktop, query tool, no table data
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    Customer:
+      columns: {CustomerKey: integer}
+      rows:
+      - [1]
+  relationships: []
+python: |
+  result = model.evaluate(ROW(
+      "lb", PATHLENGTH(BLANK()),
+      "le", PATHLENGTH(""),
+      "l3", PATHLENGTH("a|b|c"),
+      "lsp", PATHLENGTH("a||c"),
+      "lt", PATHLENGTH("a|"),
+      "ib", PATHITEM("a|b|c", 2),
+      "ineg", PATHITEM("a|b|c", -1),
+      "ifr", PATHITEM("a|b|c", 1.6),
+      "iemp", PATHITEM("a||c", 2),
+      "rv", PATHITEMREVERSE("a|b|c", 1),
+      "rv0", PATHITEMREVERSE("a|b|c", 4),
+      "cn", PATHCONTAINS("a|b|c", "B"),
+      "cnb", PATHCONTAINS("a||c", BLANK()),
+      "cne", PATHCONTAINS("a||c", ""),
+      "sp", PATHCONTAINS("a| b|c", "b"),
+      "isp", PATHITEM(" a | b ", 2),
+  ))
+dax: |
+  EVALUATE
+      ROW("lb", PATHLENGTH(BLANK()), "le", PATHLENGTH(""), "l3", PATHLENGTH("a|b|c"), "lsp", PATHLENGTH("a||c"), "lt", PATHLENGTH("a|"), "ib", PATHITEM("a|b|c", 2), "ineg", PATHITEM("a|b|c", -1), "ifr", PATHITEM("a|b|c", 1.6), "iemp", PATHITEM("a||c", 2), "rv", PATHITEMREVERSE("a|b|c", 1), "rv0", PATHITEMREVERSE("a|b|c", 4), "cn", PATHCONTAINS("a|b|c", "B"), "cnb", PATHCONTAINS("a||c", BLANK()), "cne", PATHCONTAINS("a||c", ""), "sp", PATHCONTAINS("a| b|c", "b"), "isp", PATHITEM(" a | b ", 2))
+expected:
+  ordered: false
+  columns:
+    '[lb]': integer
+    '[le]': integer
+    '[l3]': integer
+    '[lsp]': integer
+    '[lt]': integer
+    '[ib]': string
+    '[ineg]': string
+    '[ifr]': string
+    '[iemp]': string
+    '[rv]': string
+    '[rv0]': string
+    '[cn]': boolean
+    '[cnb]': boolean
+    '[cne]': boolean
+    '[sp]': boolean
+    '[isp]': string
+  rows:
+  - [null, 1, 3, 3, 2, "b", null, "b", "", "c", null, true, false, true, false, " b "]

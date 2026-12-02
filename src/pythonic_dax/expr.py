@@ -773,10 +773,20 @@ def measures_in(node: Node) -> list[Measure]:
 
 
 def quote_name(name: str) -> str:
-    """A table name as DAX writes it: bare when simple, otherwise in single quotes."""
+    """A table name as DAX writes it: bare when simple, otherwise in single quotes.
+
+    Names of DAX functions are quoted too ('Date'), though DAX also accepts them bare
+    before a column (Power BI runs Product[Color] even with PRODUCT a function). The
+    functions added in Phase 11 don't count, so queries printed before them (with
+    Product[Color]) stay the same.
+    """
     from ._coverage import PLANNED
 
-    if _IDENTIFIER.match(name) and name.upper() not in PLANNED and name.upper() not in KEYWORDS:
+    if (
+        _IDENTIFIER.match(name)
+        and PLANNED.get(name.upper(), 11) >= 11
+        and name.upper() not in KEYWORDS
+    ):
         return name
     return "'" + name.replace("'", "''") + "'"
 
