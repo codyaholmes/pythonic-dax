@@ -243,10 +243,31 @@ def test_text_spellings_first_applies_to_tables_and_columns() -> None:
     assert people.data["Name"].to_list() == ["Ann", "Ann", "bob", "bob"]
     model.add_column(people, "Shout", pdax.UPPER(people["Name"]).concat(people["Id"] * 0))
     model.add_column(people, "Pick", pdax.IF(people["Id"] < 3, "x", "X"))
-    # Calculated columns keep the values they compute (checked in Power BI Desktop).
-    assert people.data["Pick"].to_list() == ["x", "x", "X", "X"]
+    # A calculated column stores the first spelling in row order of text that differs
+    # only by case, as loaded data does (checked in Power BI Desktop).
+    assert people.data["Pick"].to_list() == ["x", "x", "x", "x"]
     model.refresh()
     assert people.data["Name"].to_list() == ["Ann", "Ann", "bob", "bob"]
+
+
+def test_calculated_case_variants_need_a_known_row_order() -> None:
+    """Without text_spellings="first", the load order (and so the spelling Power BI
+    keeps) isn't known, so a calculated column's case variants stay refused."""
+    model = pdax.Model()
+    t = model.add_table("T", pl.DataFrame({"Id": [1, 2]}))
+    pick = model.add_column(t, "Pick", pdax.IF(t["Id"] < 2, "x", "X"))
+    assert t.data["Pick"].to_list() == ["x", "X"]
+    with pytest.raises(pdax.NotSupportedError, match="differ only by case"):
+        model.evaluate(pdax.VALUES(pick))
+
+
+def test_datatable_calculated_table_keeps_first_spelling() -> None:
+    model = pdax.Model()
+    rows = [[1, "b"], [2, "B"], [3, "a "], [4, "A"], [5, "a"]]
+    t = model.add_calculated_table("T", pdax.DATATABLE({"Id": "INTEGER", "Code": "STRING"}, rows))
+    assert t.data["Code"].to_list() == ["b", "b", "a ", "A", "A"]
+    code = model.add_column(t, "Code2", pdax.SWITCH(t["Id"], 1, "Zz", 2, "zZ", "zz"))
+    assert t.data[code.name].to_list() == ["Zz"] * 5
 
 
 def test_loaded_text_loses_trailing_spaces() -> None:

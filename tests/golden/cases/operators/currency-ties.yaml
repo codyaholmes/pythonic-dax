@@ -1,0 +1,66 @@
+id: currency-ties
+description: >
+  Fixed decimal (currency) results that land exactly halfway between two values with
+  four decimal places round half away from zero. Currency divided by a number (with /
+  or DIVIDE) is worked out on the ten-thousandths as a double (units / divisor), and
+  currency times a decimal as units * rate, so 0.0175 / 0.4 is 0.0438 although the
+  double 0.4 is a hair above 0.4, while 0.4000000000000001 gives 0.0437. CURRENCY() of
+  a double rounds x * 10000 as a double: 0.00015 gives 0.0001 (1.4999999999999998) and
+  1234.56785 gives 1234.5679 (12345678.5).
+source: powerbi
+reference: Power BI Desktop, query tool, made-up data (calculated table CurTie in Test Landing, DATATABLE rows)
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  tables:
+    CurTie:
+      columns: {Item: string, Price: currency, Div: decimal, Rate: decimal, X: decimal}
+      rows:
+        - [A, 0.0001, 2.0, 0.5, 0.00005]
+        - [B, -0.0001, 2.0, 0.5, -0.00005]
+        - [C, 0.0175, 0.4, 0.3, 0.00015]
+        - [D, -615921688.5127, 0.4, 2.5, 1234.56785]
+        - [E, 0.0012, 1.6, 0.3, 8.00025]
+        - [F, 0.0015, 6.0, 0.3, 1.00005]
+        - [G, 99.8274, 12.0, 0.5, 0.10005]
+        - [H, 0.0175, 0.4000000000000001, 0.29999999999999993, 0.00025]
+python: |
+  T = CurTie
+  model.add_column(T, "ByDiv", T["Price"] / T["Div"])
+  model.add_column(T, "Divided", DIVIDE(T["Price"], T["Div"]))
+  model.add_column(T, "Half", T["Price"] / 2)
+  model.add_column(T, "TimesRate", T["Price"] * T["Rate"])
+  model.add_column(T, "RateTimes", T["Rate"] * T["Price"])
+  model.add_column(T, "Conv", CURRENCY(T["X"]))
+  result = model.evaluate(SELECTCOLUMNS(
+      T, {"Item": T["Item"], "ByDiv": T["ByDiv"], "Divided": T["Divided"], "Half": T["Half"],
+          "TimesRate": T["TimesRate"], "RateTimes": T["RateTimes"], "Conv": T["Conv"]},
+  ))
+dax: |
+  DEFINE
+      COLUMN CurTie[ByDiv] = CurTie[Price] / CurTie[Div]
+      COLUMN CurTie[Divided] = DIVIDE(CurTie[Price], CurTie[Div])
+      COLUMN CurTie[Half] = CurTie[Price] / 2
+      COLUMN CurTie[TimesRate] = CurTie[Price] * CurTie[Rate]
+      COLUMN CurTie[RateTimes] = CurTie[Rate] * CurTie[Price]
+      COLUMN CurTie[Conv] = CURRENCY(CurTie[X])
+  EVALUATE
+      SELECTCOLUMNS(CurTie, "Item", CurTie[Item], "ByDiv", CurTie[ByDiv], "Divided", CurTie[Divided], "Half", CurTie[Half], "TimesRate", CurTie[TimesRate], "RateTimes", CurTie[RateTimes], "Conv", CurTie[Conv])
+expected:
+  ordered: false
+  columns:
+    '[Item]': string
+    '[ByDiv]': currency
+    '[Divided]': currency
+    '[Half]': currency
+    '[TimesRate]': currency
+    '[RateTimes]': currency
+    '[Conv]': currency
+  rows:
+    - [A, 0.0001, 0.0001, 0.0001, 0.0001, 0.0001, 0.0001]
+    - [B, -0.0001, -0.0001, -0.0001, -0.0001, -0.0001, -0.0001]
+    - [C, 0.0438, 0.0438, 0.0088, 0.0053, 0.0053, 0.0001]
+    - [D, -1539804221.2818, -1539804221.2818, -307960844.2564, -1539804221.2818, -1539804221.2818, 1234.5679]
+    - [E, 0.0008, 0.0008, 0.0006, 0.0004, 0.0004, 8.0003]
+    - [F, 0.0003, 0.0003, 0.0008, 0.0005, 0.0005, 1.0001]
+    - [G, 8.319, 8.319, 49.9137, 49.9137, 49.9137, 0.1001]
+    - [H, 0.0437, 0.0437, 0.0088, 0.0052, 0.0052, 0.0003]

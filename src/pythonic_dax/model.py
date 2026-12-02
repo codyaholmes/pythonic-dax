@@ -23,7 +23,7 @@ from .objects import (
     duplicate_count,
 )
 from .sources import Source, as_source
-from .types import DaxType
+from .types import DaxType, case_first_spellings
 
 
 class Model:
@@ -54,8 +54,13 @@ class Model:
         where such values would show, since the load order decides the spelling.
         ``"first"`` keeps the first spelling in each loaded column's row order for
         every row, which matches Power BI when it loads the rows in the same order (one
-        partition, rows as the source returns them). Calculated columns and tables keep
-        the values they compute, as in Power BI."""
+        partition, rows as the source returns them).
+
+        Calculated columns and tables keep their trailing spaces, but Power BI also
+        stores one spelling for their text that differs only by case: the first in row
+        order. That is done where the row order is known: on a loaded table with
+        ``"first"``, and on a calculated table built by DATATABLE. Elsewhere such text
+        is refused where it would show."""
         self.annotations: dict[str, str] = {}
         self._tables: NameMap[Table] = NameMap("table")
         self._measures: NameMap[Measure] = NameMap("measure")
@@ -947,11 +952,16 @@ def _series(column: Column, values: list[Any]) -> pl.Series:
 
     values = [convert(v, column.data_type) for v in values]
     try:
-        return pl.Series(column.name, values, dtype=column.data_type.polars_dtype, strict=True)
+        series = pl.Series(column.name, values, dtype=column.data_type.polars_dtype, strict=True)
     except (TypeError, pl.exceptions.PolarsError):
         raise DaxError(
             f"the values of {column.ref} don't fit its data type {column.data_type.value}"
         ) from None
+    if column.table._row_order_known:
+        # Power BI stores one spelling for computed text that differs only by case:
+        # the first in row order (trailing spaces are kept, so "q " and "Q" differ).
+        series = case_first_spellings(series)
+    return series
 
 
 def _check_name(name: str, kind: str) -> None:

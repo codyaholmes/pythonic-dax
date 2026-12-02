@@ -26,6 +26,7 @@ BASE_DATE = dt.datetime(1899, 12, 30)
 _DAY = dt.timedelta(days=1)
 _INT64_MIN, _INT64_MAX = -(2**63), 2**63 - 1
 _CURRENCY_STEP = Decimal("0.0001")
+_EXACT_DOUBLE = 2.0**53
 _POWER_ERROR = (
     "An argument of function 'POWER' has the wrong data type or the result is too large or "
     "too small."
@@ -83,20 +84,35 @@ def from_serial(days: float) -> dt.datetime:
 
 
 def to_currency(number: float | int | Decimal) -> Decimal:
-    """Round to a fixed decimal with four places, as Power BI does."""
-    if isinstance(number, Decimal):
-        exact = number
-    else:
-        if isinstance(number, float) and (math.isnan(number) or math.isinf(number)):
-            raise NotSupportedError("a fixed decimal result that is not a finite number")
-        exact = Decimal(number)
-    scaled = exact / _CURRENCY_STEP
-    fraction = abs(scaled - scaled.to_integral_value(rounding="ROUND_FLOOR"))
-    if isinstance(number, float) and abs(fraction - Decimal("0.5")) < Decimal("1e-6"):
-        # Power BI rounds half away from zero, but on the double it computed, whose last
-        # bits we can't be sure we reproduce. Don't guess at a tie.
-        raise NotSupportedError("rounding a fixed decimal result that falls on a tie")
-    return exact.quantize(_CURRENCY_STEP, rounding="ROUND_HALF_UP")
+    """Round to a fixed decimal with four places, as Power BI does.
+
+    A double is scaled to ten-thousandths as a double (``number * 10000``) and that
+    is rounded half away from zero, so ``CURRENCY(1234.56785)`` is 1234.5679 although
+    the double just below ...85 is stored (checked in Power BI Desktop)."""
+    if isinstance(number, float):
+        return units_to_currency(number * 10000)
+    return Decimal(number).quantize(_CURRENCY_STEP, rounding="ROUND_HALF_UP")
+
+
+def units_to_currency(units: float) -> Decimal:
+    """A double count of ten-thousandths rounded half away from zero to a fixed decimal.
+
+    Power BI does fixed decimal arithmetic with a double on the ten-thousandths:
+    Currency divided by a number is ``units / number`` and Currency times a double is
+    ``units * number``, each rounded half away from zero (checked in Power BI Desktop,
+    ties included). Python's doubles round the same way, so the result is exact
+    while the double still holds every whole number (below 2**53)."""
+    if math.isnan(units) or math.isinf(units):
+        raise NotSupportedError("a fixed decimal result that is not a finite number")
+    if abs(units) >= _EXACT_DOUBLE:
+        raise NotSupportedError("a fixed decimal result of 900 billion or more from a double")
+    rounded = Decimal(units).to_integral_value(rounding="ROUND_HALF_UP")
+    return rounded.scaleb(-4).quantize(_CURRENCY_STEP)
+
+
+def _units(value: Decimal) -> float:
+    """A fixed decimal as a double count of ten-thousandths."""
+    return float(value.scaleb(4))
 
 
 def check_int(value: int) -> int:
@@ -205,7 +221,8 @@ def _multiply(x: Any, y: Any) -> Value:
         return float(x) * float(y)
     if "cur" in (kx, ky):
         if "dec" in (kx, ky):
-            return to_currency(float(x) * float(y))
+            cur, other = (x, y) if kx == "cur" else (y, x)
+            return units_to_currency(_units(cur) * float(other))
         return to_currency(Decimal(x) * Decimal(y))
     return float(x) * float(y)
 
@@ -215,7 +232,7 @@ def _divide(x: Any, y: Any) -> Value:
     if kx == "cur" and ky in ("int", "dec"):
         if y == 0:
             raise NotSupportedError("dividing a fixed decimal number by zero")
-        return to_currency(float(x) / float(y))
+        return units_to_currency(_units(x) / float(y))
     a, b = _as_float(x), _as_float(y)
     if b == 0:
         if a == 0 or math.isnan(a):

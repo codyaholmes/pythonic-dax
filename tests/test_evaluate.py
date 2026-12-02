@@ -203,10 +203,16 @@ def test_trailing_space_keys_match_after_load() -> None:
     assert sorted(result.rows()) == [("a", 1), ("b", 2)]
 
 
-def test_currency_rounding_ties_are_refused() -> None:
-    with pytest.raises(pdax.NotSupportedError, match="tie"):
-        sc.to_currency(0.00005)
+def test_currency_rounding_ties_round_away_from_zero() -> None:
+    """Power BI scales a double to ten-thousandths as a double and rounds that half away
+    from zero (checked in Power BI Desktop)."""
+    assert sc.to_currency(0.00005) == Decimal("0.0001")
+    assert sc.to_currency(-0.00005) == Decimal("-0.0001")
+    assert sc.to_currency(0.00015) == Decimal("0.0001")  # 1.4999999999999998
+    assert sc.to_currency(1234.56785) == Decimal("1234.5679")  # 12345678.5
     assert sc.to_currency(2 / 3) == Decimal("0.6667")
+    with pytest.raises(pdax.NotSupportedError):
+        sc.to_currency(1e12)
 
 
 # --- scalar rules --------------------------------------------------------------------------

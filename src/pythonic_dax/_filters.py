@@ -270,13 +270,14 @@ class Storage:
         return mask
 
     def check_text(self, column: Column, *, case_ok: bool = False) -> None:
-        """Refuse text columns whose values differ only by case or trailing spaces.
+        """Refuse text columns whose values differ only by case.
 
-        Power BI stores one spelling for such values, and which one it keeps depends on
-        load order, so results that show these values could differ. ``case_ok`` allows
-        values that differ only by case, for uses that match text without case (filters
-        by a row's values, as in context transition), where every spelling gives the
-        same rows.
+        Power BI stores one spelling for such values, the first in row order, so a
+        column that still holds several (see ``Model.text_spellings``) could show a
+        different one. ``case_ok`` allows them for uses that match text without case
+        (filters by a row's values, as in context transition), where every spelling
+        gives the same rows. Values that differ by trailing spaces are distinct values
+        in Power BI too (loaded text is trimmed, so only computed text has them).
         """
         if column.data_type is not DaxType.STRING:
             return
@@ -284,15 +285,14 @@ class Storage:
         key = (id(column), case_ok)
         if self.cache.text.get(key) is data:
             return
-        values = data[column.name].drop_nulls().unique()
-        lower = values.str.to_lowercase()
-        distinct = lower.n_unique() if case_ok else values.len()
-        if lower.str.strip_chars_end(" ").n_unique() != distinct:
-            raise NotSupportedError(
-                f"text values in {column.ref} that differ only by case or trailing spaces "
-                "(Power BI keeps the spelling it loads first; pass "
-                'text_spellings="first" to the model to keep the first in row order)'
-            )
+        if not case_ok:
+            values = data[column.name].drop_nulls().unique()
+            if values.str.to_lowercase().n_unique() != values.len():
+                raise NotSupportedError(
+                    f"text values in {column.ref} that differ only by case "
+                    "(Power BI keeps the spelling it loads first; pass "
+                    'text_spellings="first" to the model to keep the first in row order)'
+                )
         self.cache.text[key] = data
 
     # --- visibility -----------------------------------------------------------------

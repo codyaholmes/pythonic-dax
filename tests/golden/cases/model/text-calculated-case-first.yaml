@@ -1,0 +1,40 @@
+id: text-calculated-case-first
+description: >
+  A calculated column stores one spelling for computed text that differs only by case:
+  the first in row order, as Power BI does for loaded text. Trailing spaces are kept,
+  so "q " stays apart from "q". The engine does this where the row order is known
+  (here a loaded table with text_spellings="first").
+source: powerbi
+reference: Power BI Desktop, query tool, made-up data (calculated table CaseCalc in Test Landing, DATATABLE rows in Id order, query-scoped column QC; a model calculated column gave the same)
+powerbi_version: Analysis Services engine 17.0.97.16
+model:
+  options: {text_spellings: first}
+  tables:
+    CaseCalc:
+      columns: {Id: integer, Amt: integer}
+      rows:
+        - [1, 10]
+        - [2, 20]
+        - [3, 30]
+        - [4, 40]
+        - [5, 50]
+        - [6, 60]
+python: |
+  model.add_column(CaseCalc, "QC", SWITCH(CaseCalc["Id"], 1, "q", 2, "Q", 3, "q ", 4, "X", 5, "x", "b"))
+  result = model.evaluate(SUMMARIZECOLUMNS(CaseCalc["QC"], {"N": COUNTROWS(CaseCalc), "S": SUM(CaseCalc["Amt"])}))
+dax: |
+  DEFINE
+      COLUMN CaseCalc[QC] = SWITCH(CaseCalc[Id], 1, "q", 2, "Q", 3, "q ", 4, "X", 5, "x", "b")
+  EVALUATE
+      SUMMARIZECOLUMNS(CaseCalc[QC], "N", COUNTROWS(CaseCalc), "S", SUM(CaseCalc[Amt]))
+expected:
+  ordered: false
+  columns:
+    CaseCalc[QC]: string
+    '[N]': integer
+    '[S]': integer
+  rows:
+    - [q, 2, 30]
+    - ["q ", 1, 30]
+    - [X, 2, 90]
+    - [b, 1, 60]
