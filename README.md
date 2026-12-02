@@ -23,6 +23,10 @@ model.evaluate(SUMMARIZECOLUMNS(Product["Color"], {"Total": total, "Share": shar
 
 ## Guides
 
+* [Recipes for a new project](docs/recipes.md): short, copy-pasteable recipes to start
+  from: install from your clone, load a star schema, add a date table, write measures in
+  Python or DAX text, check numbers against Power BI, cards and tables for any front
+  end, a Streamlit page, visual calculations, importing a `.pbip`, and common pitfalls.
 * [Building a model](docs/building-a-model.md): tables and their sources, column
   metadata, data types, relationships, the date table, calculated columns, measures,
   operators and `VAR`, queries, DAX text, importing a Power BI model and `describe()`.
