@@ -110,7 +110,7 @@ COLUMNS = [
     ("Invoices", "COUNTROWS(RELATEDTABLE(Plans))"),
     ("Lines", "CALCULATE(COUNTROWS(Invoices))"),
     ("Lines", "RELATED(Plans[Plan])"),
-    ("Lines", "RELATED(Patients[First]) & \"-\" & RELATED(Invoices[Day])"),
+    ("Lines", 'RELATED(Patients[First]) & "-" & RELATED(Invoices[Day])'),
     ("Lines", "RELATED(Patients[Region])"),
     ("Patients", "RELATED(Plans[Plan])"),  # no relationship: an error
     ("Lines", "[Units]"),
