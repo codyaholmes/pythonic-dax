@@ -14,6 +14,7 @@ Phase numbers follow the project plan:
 * 6: scalar function library
 * 7: time intelligence
 * 11: common functions added after the plan (statistics, FIRSTNONBLANK, PATH ...)
+* 12: visual calculations, evaluated on a visual's grid by ``visual_calc``
 """
 
 from __future__ import annotations
@@ -69,6 +70,10 @@ _BY_PHASE: Final[dict[int, tuple[str, ...]]] = {
         "FIRSTNONBLANKVALUE", "LASTNONBLANKVALUE", "PATH", "PATHLENGTH", "PATHITEM",
         "PATHITEMREVERSE", "PATHCONTAINS", "UNICHAR", "UNICODE", "COMBINEVALUES", "ERROR",
         "PI", "ISEVEN", "ISODD", "UTCNOW", "UTCTODAY", "NETWORKDAYS",
+    ),
+    12: (
+        "RUNNINGSUM", "MOVINGAVERAGE", "PREVIOUS", "NEXT", "FIRST", "LAST", "COLLAPSE",
+        "COLLAPSEALL",
     ),
 }
 # fmt: on
