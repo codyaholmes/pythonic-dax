@@ -131,6 +131,42 @@ COLUMNS = [
         "VAR N = COUNTROWS(Words) VAR M = N * 2 RETURN M + COUNTROWS(RELATEDTABLE(Invoices))",
     ),
     ("Patients", "CALCULATE(COUNTROWS(Words), Words[ID] > 1)"),
+    # Tables built in each row: SUMMARIZECOLUMNS under CALCULATETABLE, SUMMARIZE of
+    # RELATEDTABLE, with filters that replace the key's filter or not.
+    (
+        "Patients",
+        "VAR T = CALCULATETABLE(SUMMARIZECOLUMNS(Patients[Acct], Invoices[InvoiceId], "
+        '"@D", MAX(Invoices[Day]), "@P", CALCULATE(MAX(Plans[Plan]), '
+        "NOT Lines[PlanId] IN {30})), NOT ISBLANK(Patients[Acct])) "
+        "RETURN MAXX(FILTER(T, NOT ISBLANK([@P])), [@P])",
+    ),
+    (
+        "Patients",
+        "VAR T = CALCULATETABLE(SUMMARIZECOLUMNS(Invoices[InvoiceId], "
+        '"@N", COUNTROWS(Lines)), Patients[Region] <> "Q") RETURN COUNTROWS(T)',
+    ),
+    (
+        "Patients",
+        'COUNTROWS(CALCULATETABLE(SUMMARIZECOLUMNS(Invoices[Acct], "@S", SUM(Lines[Qty]))))',
+    ),
+    (
+        "Invoices",
+        "VAR S = CALCULATETABLE(SUMMARIZE(RELATEDTABLE(Lines), Lines[PlanId]), "
+        "NOT ISBLANK(Lines[PlanId])) "
+        'RETURN CONCATENATEX(S, Lines[PlanId], " | ", Lines[PlanId], ASC)',
+    ),
+    (
+        "Patients",
+        'CONCATENATEX(SUMMARIZE(RELATEDTABLE(Lines), Plans[Plan]), Plans[Plan], ",", '
+        "Plans[Plan], DESC)",
+    ),
+    ("Plans", "COUNTROWS(SUMMARIZE(RELATEDTABLE(Lines), Lines[InvoiceId]))"),
+    # The invoice's patient filters Visits too: left to the row-by-row path.
+    ("Invoices", "COUNTROWS(SUMMARIZE(RELATEDTABLE(Visits), Visits[Minutes]))"),
+    (
+        "Invoices",
+        'COUNTROWS(CALCULATETABLE(SUMMARIZECOLUMNS(Visits[Minutes], "@N", COUNTROWS(Visits))))',
+    ),
     ("Notes", 'CALCULATE(COUNTROWS(Notes), Notes[Text] = "called")'),  # refused: case
     ("Patients", "COUNTROWS(RELATEDTABLE(Invoices)) / 0"),
     ("Patients", "SUMX(RELATEDTABLE(Lines), Lines[Qty] * 9223372036854775807)"),
