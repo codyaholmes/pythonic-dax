@@ -3,7 +3,8 @@
 Each guide's ``python`` code blocks run top to bottom as one script, in a temporary
 folder (the guides write small sample files). In the Streamlit guide, the block that
 starts with ``# model.py`` is saved as model.py and the others make up app.py, which
-runs through Streamlit's own test runner.
+runs through Streamlit's own test runner. The recipes page works the same way, with
+its ``# app.py`` block as the app and the rest as model.py.
 """
 
 from __future__ import annotations
@@ -70,3 +71,19 @@ def test_streamlit_guide(workdir: Path) -> None:
 def test_visual_calculations(workdir: Path) -> None:
     script = "\n".join(blocks("visual-calculations.md"))
     exec(compile(script, "visual-calculations.md", "exec"), {})
+
+
+def test_recipes(workdir: Path) -> None:
+    # Like the Streamlit guide: the "# app.py" block is the app, the rest is model.py.
+    testing = pytest.importorskip("streamlit.testing.v1")
+    pytest.importorskip("altair")
+    found = blocks("recipes.md")
+    apps = [b for b in found if b.startswith("# app.py")]
+    assert len(apps) == 1
+    model_code = "\n".join(b for b in found if b not in apps)
+    (workdir / "model.py").write_text(model_code, encoding="utf-8")
+    (workdir / "app.py").write_text(apps[0], encoding="utf-8")
+    app = testing.AppTest.from_file(str(workdir / "app.py"), default_timeout=60)
+    app.run()
+    assert not app.exception, app.exception
+    assert [m.label for m in app.metric] == ["Sales", "Margin %", "Customers"]
