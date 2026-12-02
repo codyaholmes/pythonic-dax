@@ -1,0 +1,21 @@
+id: generateseries-whole-numbers
+description: GENERATESERIES of a whole-number start and increment is Whole Number whatever the end's type, and stops
+  at the last value at or below the end.
+source: powerbi
+reference: Power BI Desktop, query tool (Test Landing), literals only
+powerbi_version: Analysis Services engine 17.0.93.23
+python: |
+  result = model.evaluate(UNION(GENERATESERIES(1, 3.5, 1), GENERATESERIES(1, CURRENCY(2.5), 1)))
+dax: |
+  EVALUATE
+      UNION(GENERATESERIES(1, 3.5, 1), GENERATESERIES(1, CURRENCY(2.5), 1))
+expected:
+  ordered: false
+  columns:
+    '[Value]': integer
+  rows:
+  - [1]
+  - [2]
+  - [3]
+  - [1]
+  - [2]

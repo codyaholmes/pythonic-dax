@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pythonic-dax"
-version = "0.0.1"
+version = "1.0.0"
 description = "Python functions that behave exactly like DAX in Power BI, as a calculation engine for any Python front end (Streamlit helpers optional)."
 readme = "README.md"
 requires-python = ">=3.11"

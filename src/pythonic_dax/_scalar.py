@@ -17,7 +17,7 @@ import re
 from decimal import Decimal
 from typing import Any
 
-from .errors import DaxError, NotSupportedError
+from .errors import CalculationError, DaxError, NotSupportedError
 from .types import DaxType
 
 Value = Any  # None | bool | int | float | Decimal | str | dt.datetime
@@ -121,6 +121,24 @@ def check_int(value: int) -> int:
     return value
 
 
+_NUMBER_TEXT = re.compile(r"^(?:\$|-?)(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?(?:[eE][+-]?\d+)?$")
+
+
+def parse_number(text: str) -> float:
+    """Text to a number, as VALUE and the arithmetic operators convert it.
+
+    Power BI reads text as a Decimal Number: ``"1" + 1`` is 2.0 and ``"$5"`` is 5.0
+    (checked in Desktop). Text with no digits, or with ``%``, is an error. Other text
+    Power BI reads by its own rules (dates, ``"(5)"``, ``"3-"``, ``"1,00"``) is refused.
+    """
+    s = text.strip(" ")
+    if "%" in s or not any(ch.isdigit() for ch in s):
+        raise CalculationError(f"Cannot convert value '{text}' of type Text to type Number.")
+    if not _NUMBER_TEXT.match(s) or not re.search(r"\d", s.split("e")[0].split("E")[0]):
+        raise NotSupportedError(f"converting the text {text!r} to a number")
+    return float(s.replace("$", "").replace(",", ""))
+
+
 def _number(value: Value, op: str) -> int | float | Decimal | dt.datetime:
     """An operand of an arithmetic operator, after DAX's implicit conversions."""
     if isinstance(value, bool):
@@ -128,7 +146,7 @@ def _number(value: Value, op: str) -> int | float | Decimal | dt.datetime:
     if isinstance(value, int | float | Decimal | dt.datetime):
         return value
     if isinstance(value, str):
-        raise NotSupportedError(f"converting text to a number for the {op} operator")
+        return parse_number(value)
     raise TypeError(f"not a DAX value: {value!r}")
 
 
@@ -329,6 +347,12 @@ def _blank_as(other: Value) -> Value:
 
 def _order(a: Value, b: Value, op: str) -> int:
     ka, kb = _compare_kind(a), _compare_kind(b)
+    if {ka, kb} == {"date", "number"}:
+        # A date/time compares as its serial number, days since 1899-12-30 (checked in
+        # Power BI Desktop: DATE(2024, 1, 1) = 45292).
+        a = to_serial(a) if ka == "date" else a
+        b = to_serial(b) if kb == "date" else b
+        ka = kb = "number"
     if ka != kb:
         if "text" in (ka, kb):
             ta = type_label(type_of(a))
@@ -390,6 +414,10 @@ def scalar_min_max(name: str, a: Value, b: Value) -> Value:
     first = order < 0 if name == "MIN" else order > 0
     winner = a if first else b
     other = b if first else a
+    if isinstance(winner, dt.datetime) != isinstance(other, dt.datetime):
+        # A date/time against a number gives the winner as a Decimal Number (checked in
+        # Power BI Desktop: MIN(DATE(2024, 1, 1), 45293) is 45292.0).
+        return to_serial(winner) if isinstance(winner, dt.datetime) else float(winner)
     if (isinstance(winner, int) and isinstance(other, float | Decimal)) or (
         isinstance(winner, Decimal) and isinstance(other, float)
     ):

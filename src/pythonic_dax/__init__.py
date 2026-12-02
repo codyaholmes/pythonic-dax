@@ -38,7 +38,7 @@ from .objects import (
 )
 from .types import DaxType
 
-__version__ = "0.0.1"
+__version__ = "1.0.0"
 
 # DAX keywords used as arguments. Keywords that share a name with a DAX function
 # (YEAR, MONTH, DAY, QUARTER, HOUR, MINUTE, SECOND, CURRENCY, ABS) are passed as the

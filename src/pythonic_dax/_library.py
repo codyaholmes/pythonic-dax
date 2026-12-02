@@ -42,6 +42,7 @@ from ._evaluate import (
     infer_type,
     unify,
 )
+from ._scalar import parse_number
 from .errors import CalculationError, DaxError, NotSupportedError
 from .expr import Call, Keyword, _Omitted, is_column
 from .objects import Cardinality, CrossFilter, SummarizeBy
@@ -632,18 +633,6 @@ def _format_fn(ev: Evaluator, args: list[Any], ctx: Context) -> Value:
 
 
 # --- conversion -------------------------------------------------------------------------
-
-_NUMBER_TEXT = re.compile(r"^(?:\$|-?)(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?(?:[eE][+-]?\d+)?$")
-
-
-def parse_number(text: str) -> float:
-    """Text to a number, as VALUE converts it."""
-    s = text.strip(" ")
-    if "%" in s or not any(ch.isdigit() for ch in s):
-        raise CalculationError(f"Cannot convert value '{text}' of type Text to type Number.")
-    if not _NUMBER_TEXT.match(s) or not re.search(r"\d", s.split("e")[0].split("E")[0]):
-        raise NotSupportedError(f"converting the text {text!r} to a number")
-    return float(s.replace("$", "").replace(",", ""))
 
 
 def _value(ev: Evaluator, args: list[Any], ctx: Context) -> Value:

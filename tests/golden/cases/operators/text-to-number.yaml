@@ -1,0 +1,48 @@
+id: text-to-number
+description: 'Arithmetic reads text as a Decimal Number: ''1'' + 1 is 2.0, spaces, $, thousands separators and exponents
+  are read, BLANK stays BLANK only where it would with a number, and text times Fixed Decimal is Fixed Decimal.
+  Text with no digits, or with %, is an error that IFERROR catches.'
+source: powerbi
+reference: Power BI Desktop, query tool (Test Landing), literals only
+powerbi_version: Analysis Services engine 17.0.93.23
+python: |
+  from pythonic_dax.expr import coerce
+  result = model.evaluate(ROW(
+      "Plus", coerce("1") + 1, "Times", coerce("1.5") * 2, "Minus", coerce("3") - 1.5,
+      "NumPlusText", 1 + coerce("2"), "TextDivText", coerce("6") / "4", "Power", coerce("3") ** 2,
+      "Negate", -coerce("4"), "Spaces", coerce(" 7 ") + 0, "Exponent", coerce("1e3") + 0,
+      "Thousands", coerce("1,000") + 0, "Dollar", coerce("$5") + 0, "Fraction", coerce(".5") + 0,
+      "CurPlusText", CURRENCY(1) + "2", "TextTimesCur", coerce("2") * CURRENCY(1.5),
+      "BoolPlusText", TRUE() + "1", "TextPlusBlank", coerce("1") + BLANK(),
+      "TextTimesBlank", coerce("5") * BLANK(), "Letters", IFERROR(coerce("abc") + 1, -999),
+      "Empty", IFERROR(coerce("") + 1, -999), "Percent", IFERROR(coerce("50%") + 0, -999),
+  ))
+dax: |
+  EVALUATE
+      ROW("Plus", "1" + 1, "Times", "1.5" * 2, "Minus", "3" - 1.5, "NumPlusText", 1 + "2", "TextDivText", "6" / "4", "Power", "3" ^ 2, "Negate", -"4", "Spaces", " 7 " + 0, "Exponent", "1e3" + 0, "Thousands", "1,000" + 0, "Dollar", "$5" + 0, "Fraction", ".5" + 0, "CurPlusText", CURRENCY(1) + "2", "TextTimesCur", "2" * CURRENCY(1.5), "BoolPlusText", TRUE() + "1", "TextPlusBlank", "1" + BLANK(), "TextTimesBlank", "5" * BLANK(), "Letters", IFERROR("abc" + 1, -999), "Empty", IFERROR("" + 1, -999), "Percent", IFERROR("50%" + 0, -999))
+expected:
+  ordered: false
+  columns:
+    '[Plus]': decimal
+    '[Times]': decimal
+    '[Minus]': decimal
+    '[NumPlusText]': decimal
+    '[TextDivText]': decimal
+    '[Power]': decimal
+    '[Negate]': decimal
+    '[Spaces]': decimal
+    '[Exponent]': decimal
+    '[Thousands]': decimal
+    '[Dollar]': decimal
+    '[Fraction]': decimal
+    '[CurPlusText]': decimal
+    '[TextTimesCur]': currency
+    '[BoolPlusText]': decimal
+    '[TextPlusBlank]': decimal
+    '[TextTimesBlank]': decimal
+    '[Letters]': decimal
+    '[Empty]': decimal
+    '[Percent]': decimal
+  rows:
+  - [2.0, 3.0, 1.5, 3.0, 1.5, 9.0, -4.0, 7.0, 1000.0, 1000.0, 5.0, 0.5, 3.0, 3.0, 2.0, 1.0, null, -999.0, -999.0,
+    -999.0]
